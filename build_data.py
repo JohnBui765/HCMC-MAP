@@ -188,8 +188,8 @@ PROVINCES_MORE = [
     ('Tây Ninh', '72', '80', 'tay ninh'), ('Long An', '80', '80', 'long an'),
     ('Đồng Tháp', '87', '82', 'dong thap'), ('Tiền Giang', '82', '82', 'tien giang'),
 ]
-PROVINCES += [{'num': '', 'en': f'Former {n} Province', 'short': n, 'label': n.upper(), 'code': c, 'p34': p34, 'tinh': t}
-              for n, c, p34, t in PROVINCES_MORE]
+PROVINCES += [{'num': num, 'en': f'Former {n} Province', 'short': n, 'label': n.upper(), 'code': c, 'p34': p34, 'tinh': t}
+              for num, (n, c, p34, t) in zip('IV V VI VII VIII IX X XI XII'.split(), PROVINCES_MORE)]
 # Today's provinces whose wards are drawn: the city (79) and the four around it, with their folders.
 P34_DIRS = {'79': '79_ho_chi_minh', '68': '68_lam_dong', '75': '75_dong_nai', '80': '80_tay_ninh', '82': '82_dong_thap'}
 P34_CSV = {'79': 'ho-chi-minh', '68': 'lam-dong', '75': 'dong-nai', '80': 'tay-ninh', '82': 'dong-thap'}
@@ -876,10 +876,11 @@ def local_colours(items, group_of, families, nbs, fixed, plain, rounds=400, kick
         fa, fb = fam(a), fam(b)
         if fa != fb and (fa in hue or fb in hue): border.setdefault(tuple(sorted((fa, fb), key=str)), (a, b))
     clashes = lambda: [ab for (fa, fb), ab in border.items() if hgap(huev(fa), huev(fb)) < HUE_GAP]
-    pl = (PLAIN['light'], PLAIN['dark'])
-    def vals():
+    pl, gy = (PLAIN['light'], PLAIN['dark']), (GREY['light'], GREY['dark'])
+    def vals():     # every unit also stays apart from the grey that units out of focus turn
         v = [(*val(a, b), a, b) for a, b in pairs]
-        return v + [(de_fixed(opt(c), pl), DE_MIN, c, None) for c in plain]
+        return (v + [(de_fixed(opt(c), pl), DE_MIN, c, None) for c in plain]
+                + [(de_fixed(opt(c), gy), DE_MIN, c, None) for c in by])
     def score():
         v = vals()
         return (-len(clashes()), min(x / f for x, f, _, _ in v), -sum(x < f for x, f, _, _ in v))
@@ -1070,6 +1071,7 @@ def main(db, adm2, mapping_dir, vn63, out_json=None):
         Dl.append(it)
     for it in W + Dl:
         if it['c'] in (cd['code'], 'cdao'): it['far'] = True
+        it['a'] = it.get('p34') or it.get('p') or '79'     # the area of today: the city or one of the four provinces
     isc = lambda it: 'p' not in it                    # one of the city's own units
     for level in (W, Dl):
         nb = neighbours(level)
@@ -1096,22 +1098,21 @@ def main(db, adm2, mapping_dir, vn63, out_json=None):
         x1 = max(b[0] + b[2] for b in bs); y1 = max(b[1] + b[3] for b in bs)
         return [x0, y0, x1 - x0, y1 - y0]
     wgroups = []
-    for di in dorder[:N_CITY_D]:
+    for di in dorder:
         d = dists[di]
         items = [it for it in W if it['r'] == d['stt'] - 1]
         far = [it for it in items if not it.get('far')] or items
         lab, sz = label_point(unary_union([units[ui]['final'] for ui in range(len(units)) if units[ui]['dist'] == di]))
         wgroups.append({'id': d['id'], 'num': str(d['stt']), 'n': Dl[di]['n'], 'type': d['type'], 'prov': d['prov'],
-                        'bbox': group_box(far), 'lab': lab, 'sz': sz})
+                        'a': PROVINCES[d['prov']]['p34'], 'bbox': group_box(far), 'lab': lab, 'sz': sz})
     dgroups, old_geoms = [], {}
     for pi, pr in enumerate(PROVINCES):
         items = [it for it in Dl if it['r'] == pi]
         geom = unary_union([dists[di]['final'] for di in range(len(dists)) if dists[di]['prov'] == pi]).buffer(0)
         old_geoms[pr['code']] = geom
-        if pi >= 3: continue
         far = [it for it in items if not it.get('far')] or items
         lab, sz = label_point(geom.difference(cd['final'].buffer(100)) if pi == 2 else geom)
-        dgroups.append({**{k: pr[k] for k in ('num', 'en', 'short', 'label', 'code')}, 'bbox': group_box(far), 'area': round(km2(geom), 1), 'lab': lab, 'sz': sz})
+        dgroups.append({**{k: pr[k] for k in ('num', 'en', 'short', 'label', 'code', 'p34')}, 'bbox': group_box(far), 'area': round(km2(geom), 1), 'lab': lab, 'sz': sz})
 
     # 4. The country: 63 provinces (until 30 June 2025) and the 34 they became (from 1 July 2025),
     # fitted to the region's outline (the city and the four provinces), and so are the neighbouring
@@ -1186,7 +1187,7 @@ def main(db, adm2, mapping_dir, vn63, out_json=None):
     if os.environ.get('LOOSE'): print('WARNING: colour pairs under their floor') if wbad or dbad or wbad2 or dbad2 else None
     else: assert wbad == dbad == wbad2 == dbad2 == 0, 'a colour pair is under its floor'
     hl = min(_de(u[k], '#ffd43b') for u in W + Dl for k in ('cl', 'cd'))
-    gr = min(min(_de(u['cl'], GREY['light']), _de(u['cd'], GREY['dark'])) for u in W + Dl if 'p' not in u)   # only the city's units turn grey
+    gr = min(min(_de(u['cl'], GREY['light']), _de(u['cd'], GREY['dark'])) for u in W + Dl)   # units out of focus turn grey
     print(f'colours: the yellow of a selected unit is at least ΔE {hl:.3f} from every fill, the grey around a picked one {gr:.3f}')
     # Around Vietnam: neighbouring countries and their borders, inside the window. The land borders
     # along the region follow its outline.
@@ -1226,14 +1227,20 @@ def main(db, adm2, mapping_dir, vn63, out_json=None):
             'jade': JADE,
         },
         'outline': encode(rings_of(city)),
-        'w': {'units': Wc, 'groups': wgroups, 'more': Wm},
-        'd': {'units': Dc, 'groups': dgroups, 'more': Dm,
-              'provs': [{**{k: pr[k] for k in ('en', 'short', 'code', 'p34')}} for pr in PROVINCES[3:]]},
+        'w': {'units': sorted(W, key=lambda u: u['stt']), 'groups': wgroups},
+        'd': {'units': sorted(Dl, key=lambda u: u['stt']), 'groups': dgroups},
+        'areas': [{'c': c, 'n': P34_NAME[c]} for c in P34_DIRS],
         'p63': P63, 'p34': P34,
         'land': land_polys, 'borders': encode_lines(borders),
         'deco': deco,
     }
     assert len(Wc) == 168 and len(Wm) == 417 and len(Dc) == 38 and len(Dm) == 98, (len(Wc), len(Wm), len(Dc), len(Dm))
+    assert [u['stt'] for u in out['w']['units']] == list(range(1, 586)) and [d['stt'] for d in out['d']['units']] == list(range(1, 137))
+    assert len(wgroups) == 136 and len(dgroups) == 12
+    for level in (W, Dl):            # one list of neighbours, the city's edge no longer splits it
+        by = {it['c']: it for it in level}
+        for it in level:
+            if 'nbx' in it: it['nb'] = sorted(it['nb'] + it.pop('nbx'), key=lambda c: by[c]['stt'])
     print(f'units: wards {len(Wc)} + {len(Wm)} = {len(W)}; districts {len(Dc)} + {len(Dm)} = {len(Dl)}')
     blob = json.dumps(out, ensure_ascii=False, separators=(',', ':'))
     if out_json:

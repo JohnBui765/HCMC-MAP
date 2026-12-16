@@ -1,18 +1,25 @@
 # HCMC Map
 
-A practice app for Hồ Chí Minh City as it has been since the merger of 1 July 2025, at two levels:
-the **168 wards and communes** of today's city, and the **38 districts** they replaced. The city sits
+A practice app for Hồ Chí Minh City and the four provinces around it as they have been since the
+merger of 1 July 2025, at two levels: the **585 wards and communes** of today (168 in the city, 417
+in the provinces), and the **136 districts** they replaced (38 and 98). The city sits
 on an **equal-area map of the city and the provinces around it**, so you can see how big each unit
 is next to the units above and below it. It is built for the iPhone: install it on the Home Screen and it works
 offline, like a native app. It also runs on a laptop. It is a sister app of Map Learning and works
 the same way.
 Address: **https://johnbui765.github.io/HCMC-MAP/**
 
-- **Two levels, one switch.** *Wards 168*: the 113 wards, 54 communes and the special zone of Côn
-  Đảo, in force since 1 July 2025, shown with the **four provinces** around the city today. *Districts 38*: the
+- **Two levels, one switch.** *Wards 585*: in the city the 113 wards, 54 communes and the special zone of Côn
+  Đảo, in force since 1 July 2025, with the 417 of the **four provinces** around the city today. *Districts 136*: the
   district-level units of 30 June 2025, 22 from the old city, 9 from Bình Dương and 7 from Bà Rịa –
-  Vũng Tàu, shown with the **nine provinces** of before that those four were formed from. The switch is at the top of Learn, Table,
-  Practice and Progress; each level keeps its own progress. Practice covers the city only.
+  Vũng Tàu, with the 98 of the **nine provinces** of before that those four were formed from. The switch is at the top of Learn, Table,
+  Practice and Progress; each level keeps its own progress. Practice covers the whole region, or any of its former provinces or districts.
+- **Areas first.** Learn's chips have two rows: the five areas (the city, Lâm Đồng, Đồng Nai,
+  Tây Ninh, Đồng Tháp), then the groups of the one picked (its former districts, or with the
+  districts its former provinces). The city is picked at the start. Names that repeat across the
+  region carry their area, for example "Tân Phú Ward (Đồng Nai)".
+- **Mouse or finger.** The chip rows scroll with a finger, and on a laptop by dragging them with
+  the mouse or with the wheel. A drag never counts as a click on a chip.
 - **True sizes.** The map uses Lambert's azimuthal equal-area projection, centred on Vietnam: every
   ward, district, the city and every province keeps its true area, and across the region distances are true
   to 0.3%.
@@ -85,7 +92,7 @@ Address: **https://johnbui765.github.io/HCMC-MAP/**
   where they fit, and in Learn a tap opens a unit's card: its province, former district or province,
   what it was formed from or went into, its area and its size next to its province, and its
   neighbours, also across the city's edge. Zoomed far out, a tap opens the province's card instead.
-  Learn's chips, the table, practice and progress stay with the city's 168 wards and 38 districts.
+  They are study units like the city's own: in the chips, the table, practice and progress.
 - **Only the region.** Beyond those provinces the rest of Vietnam
   is plain land, like the neighbouring countries, unnamed and not tappable. Zooming out stops once
   the whole region shows, and the map can't be dragged more than 150 km past it.
@@ -150,7 +157,7 @@ device. "Reset this level" erases only the level on show.
 
 ## After editing any file
 
-Change `VERSION` at the top of `sw.js` (for example to `PREFIX + 'v12'`). Otherwise installed
+Change `VERSION` at the top of `sw.js` (for example to `PREFIX + 'v13'`). Otherwise installed
 copies keep showing the cached version.
 
 ## Rebuilding the map data
