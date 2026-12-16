@@ -77,9 +77,16 @@ Address: **https://johnbui765.github.io/HCMC-MAP/**
   At the Districts level, picking a district greys out the rest the same way. 12 wards straddle two
   former districts; each is grouped with the one holding most of it, and the true old border is
   drawn dotted where it differs (85 km in all). Districts are grouped by former province.
-- **Only the region.** The provinces around the city are in jade: Lâm Đồng, Đồng Nai, Tây Ninh and
-  Đồng Tháp with the wards; the nine they were formed from with the districts (Lâm Đồng, Đắk Nông,
-  Bình Thuận; Đồng Nai, Bình Phước; Tây Ninh, Long An; Đồng Tháp, Tiền Giang). The rest of Vietnam
+- **The provinces around, unit by unit.** The four provinces around the city are drawn by their own
+  units: with the wards, the 417 wards and communes of Lâm Đồng (124), Đồng Tháp (102), Tây Ninh (96)
+  and Đồng Nai (95), grouped by former district; with the districts, the 98 districts, towns and
+  cities of the nine provinces they were formed from (Lâm Đồng 11, Đắk Nông 8, Bình Thuận 10;
+  Đồng Nai 11, Bình Phước 11; Tây Ninh 9, Long An 15; Đồng Tháp 12, Tiền Giang 11). They are named
+  where they fit, and in Learn a tap opens a unit's card: its province, former district or province,
+  what it was formed from or went into, its area and its size next to its province, and its
+  neighbours, also across the city's edge. Zoomed far out, a tap opens the province's card instead.
+  Learn's chips, the table, practice and progress stay with the city's 168 wards and 38 districts.
+- **Only the region.** Beyond those provinces the rest of Vietnam
   is plain land, like the neighbouring countries, unnamed and not tappable. Zooming out stops once
   the whole region shows, and the map can't be dragged more than 150 km past it.
 - **The provinces' cards.** In Learn, tap one for its card: area, what it was formed from or
@@ -143,7 +150,7 @@ device. "Reset this level" erases only the level on show.
 
 ## After editing any file
 
-Change `VERSION` at the top of `sw.js` (for example to `PREFIX + 'v11'`). Otherwise installed
+Change `VERSION` at the top of `sw.js` (for example to `PREFIX + 'v12'`). Otherwise installed
 copies keep showing the cached version.
 
 ## Rebuilding the map data
@@ -157,7 +164,7 @@ git clone --depth 1 https://github.com/thanglequoc/vietnamese-provinces-database
 git clone --depth 1 https://github.com/Dorabot-io/sap-nhap-2025
 git clone --depth 1 https://github.com/JohnBui765/My-country-terrain-1
 curl -LO https://media.githubusercontent.com/media/wmgeolab/geoBoundaries/main/releaseData/gbOpen/VNM/ADM2/geoBoundaries-VNM-ADM2.geojson
-python3 build_data.py vietnamese-provinces-database geoBoundaries-VNM-ADM2.geojson sap-nhap-2025/data/ho-chi-minh.csv My-country-terrain-1/index.html
+python3 -I build_data.py vietnamese-provinces-database geoBoundaries-VNM-ADM2.geojson sap-nhap-2025/data My-country-terrain-1/index.html
 ```
 
 What it does, in short:
@@ -174,13 +181,18 @@ What it does, in short:
    Slivers outside the city's outline are left out, and specks under ~500 m² join the unit they
    touch. The city's units are simplified together to about 10 m, so close up the borders follow
    their real curves.
-4. The 63 provinces come from the Vietnam 63 app and are fitted to the city's outline: the
+   The four provinces around are built the same way, together with the city (585 units), from
+   their own resolutions (1671 Lâm Đồng, 1662 Đồng Nai, 1682 Tây Ninh, 1663 Đồng Tháp); their inner
+   borders are simplified to about 30 m and their outer edge is kept. Drawn areas are within 0.4 %
+   of the official figures, except Đồng Tháp (2.2 % less: the official areas of its coastal communes,
+   Tân Phú Đông and Gò Công Đông above all, include tidal flats beyond the drawn coast).
+4. The 63 provinces come from the Vietnam 63 app and are fitted to the outline of the city and the four provinces: the
    neighbours give up what overlaps it and take in the gaps up to it (a gap that touches no
    neighbour is sea). They are grouped into the 34 by Resolution 202/2025/QH15.
 5. Colours: each former district gets a hue at least 40° from its neighbours' and its wards shades
    of it. Neighbours in different former districts, wards and the provinces across the city's edge,
    and neighbouring provinces are at least ΔE 0.045 apart (OKLab); wards inside one former district
-   at least 0.025, by design; the grey around a picked district at least 0.045 from every colour.
+   at least 0.025, by design (the provinces' wards in six shades of their hue, the city's in five); the grey around a picked district at least 0.045 from every colour.
    All of it holds in normal vision and simulated red–green colour blindness.
    In the app, five of the provinces around the city take another of the eight tones (Lâm Đồng and
    Đồng Tháp with the wards; Bình Thuận, Tiền Giang and Đồng Tháp with the districts), so that they
@@ -204,7 +216,8 @@ smaller sizes from it; `maskable-512.png` has the outline at 77 % so it stays in
   Areas are the site's own figures (together 6,780.43 km²; Resolution 202/2025/QH15 gives the
   city 6,772.59 km²).
 - **Composition of each ward** (which old wards and communes, wholly or in part, from which
-  district): Resolution 1685/NQ-UBTVQH15 of 16 June 2025, as tabulated by Dorabot
+  district): Resolution 1685/NQ-UBTVQH15 of 16 June 2025 (the city), and 1671 (Lâm Đồng), 1662
+  (Đồng Nai), 1682 (Tây Ninh) and 1663 (Đồng Tháp)/NQ-UBTVQH15, as tabulated by Dorabot
   (dorabot.io/dia-chi/sap-nhap), CC BY 4.0. Names keep the resolution's spelling (Hòa, not Hoà).
 - **Former districts:** district boundaries from OCHA ROAP and the Government of Viet Nam (2020),
   licensed CC BY 3.0 IGO, via geoBoundaries (www.geoboundaries.org, William & Mary geoLab), fitted

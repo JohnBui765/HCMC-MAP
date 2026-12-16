@@ -8,10 +8,17 @@ the whole of Vietnam:
      34 provinces of today;
   d  the 38 former district-level units of 30 June 2025 (22 of the old city, 9 of Bình Dương,
      7 of Bà Rịa – Vũng Tàu), grouped by the former province, among the 63 provinces of before.
+Since build 11 the four provinces around the city are drawn by their own units too (w.more, d.more):
+  the 417 commune-level units of Lâm Đồng (124), Đồng Tháp (102), Tây Ninh (96) and Đồng Nai (95),
+  585 wards in all; and the 98 former district-level units of the nine provinces they were formed
+  from (Lâm Đồng 11, Đắk Nông 8, Bình Thuận 10, Đồng Nai 11, Bình Phước 11, Tây Ninh 9, Long An 15,
+  Đồng Tháp 12, Tiền Giang 11), 136 districts in all. They are for bearings and cards: Learn's chips,
+  the table, practice and progress cover the city's 168 and 38 alone.
 
 Inputs
   <provinces-db>   a checkout of github.com/thanglequoc/vietnamese-provinces-database (MIT). Used:
-                     json/geojson/79_ho_chi_minh/wards/*.geojson   the 168 units: code, name, area
+                     json/geojson/<NN_province>/wards/*.geojson    the 585 units of the city and the
+                                                                  four provinces: code, name, area
                      json/geojson/*/*.geojson                      the 34 provinces: code, area
                      json/full_json_generated_data_vn_units.json   the 34 provinces: name, kind
                      dataset-generation-scripts/resources/gis/sapnhapbando_geo_objects.sql
@@ -19,9 +26,10 @@ Inputs
                    Shapes and areas were collected from sapnhap.bando.com.vn.
   <adm2.geojson>   geoBoundaries VNM ADM2 (OCHA ROAP and the Government of Viet Nam, 2020,
                    CC BY 3.0 IGO): the former district boundaries.
-  <mapping.csv>    data/ho-chi-minh.csv from github.com/Dorabot-io/sap-nhap-2025 (CC BY 4.0): every
-                   old commune, its old district and the new unit it went into, wholly or in part,
-                   copied from Resolution 1685/NQ-UBTVQH15.
+  <mapping-dir>    the data folder of github.com/Dorabot-io/sap-nhap-2025 (CC BY 4.0); its
+                   ho-chi-minh, lam-dong, dong-nai, tay-ninh and dong-thap .csv: every old commune,
+                   its old district and the new unit it went into, wholly or in part, copied from
+                   Resolutions 1685, 1671, 1662, 1682 and 1663/NQ-UBTVQH15.
   <vietnam63.html> the index.html of the owner's Vietnam 63 app (github.com/JohnBui765/My-country-terrain-1):
                    the 63 provinces (the same 2020 district boundaries, merged), Hoàng Sa and Trường Sa,
                    which of the 34 each went into, area and 2021 population (Statistical Yearbook of
@@ -30,7 +38,9 @@ Inputs
 Requires Python 3.10+, numpy, and shapely 2.1+ with GEOS 3.12+ (pip install numpy shapely).
 
 Usage
-  python3 build_data.py <provinces-db> <adm2.geojson> <mapping.csv> <vietnam63.html>
+  python3 -I build_data.py <provinces-db> <adm2.geojson> <mapping-dir> <vietnam63.html> [out.json]
+  With out.json the data is written there instead of into index.html (for a look before injecting).
+  LOOSE=1 turns the colour check into a warning.
 
 What it does
   1. Everything is projected with Lambert's azimuthal equal-area projection centred at 16° N,
@@ -42,16 +52,17 @@ What it does
      from one district goes to it whole; a unit from two or more is cut along the 2020 district
      lines, between those districts only. The former districts are then the union of their pieces,
      so both levels share one set of borders.
-  4. The city's units are simplified together (shapely.coverage_simplify), so shared borders stay
-     shared. The provinces around are fitted to the city's outline: gaps go to the neighbour that
+  4. All 585 units are simplified together (shapely.coverage_simplify), so shared borders stay
+     shared: the city's at 10 m, the provinces' inner borders at 30 m, their outer edge kept. The provinces around are fitted to the city's outline: gaps go to the neighbour that
      borders them, or else to the sea. The 63 are grouped into the 34 by Resolution 202/2025/QH15.
   5. Colours: the provinces take eight jade tones; each former district takes a hue at least 40°
      from its neighbours', and its wards close shades of it. Wards of different former districts,
      wards and the provinces across the city's edge, districts, and provinces are at least ΔE 0.045
      apart in OKLab; wards inside one former district at least 0.025, the seams between them doing
-     the rest. All in normal vision and simulated red–green colour blindness, light and dark mode.
+     the rest. The provinces' wards sit in bigger clusters and take six shades of a hue, the
+     city's five. All in normal vision and simulated red–green colour blindness, light and dark mode.
 """
-import json, math, re, sys, glob
+import json, math, os, re, sys, glob
 from datetime import date
 from pathlib import Path
 
@@ -166,10 +177,23 @@ def clean(g):
 # ---------------------------------------------------------------- the former districts
 # Province 0 = the old Hồ Chí Minh City, 1 = Bình Dương, 2 = Bà Rịa – Vũng Tàu.
 PROVINCES = [
-    {'num': 'I', 'en': 'Former Hồ Chí Minh City', 'short': 'Former HCMC', 'label': 'HỒ CHÍ MINH CITY', 'code': '79'},
-    {'num': 'II', 'en': 'Former Bình Dương Province', 'short': 'Bình Dương', 'label': 'BÌNH DƯƠNG', 'code': '74'},
-    {'num': 'III', 'en': 'Former Bà Rịa – Vũng Tàu Province', 'short': 'Bà Rịa – Vũng Tàu', 'label': 'BÀ RỊA – VŨNG TÀU', 'code': '77'},
+    {'num': 'I', 'en': 'Former Hồ Chí Minh City', 'short': 'Former HCMC', 'label': 'HỒ CHÍ MINH CITY', 'code': '79', 'p34': '79', 'tinh': 'ho chi minh'},
+    {'num': 'II', 'en': 'Former Bình Dương Province', 'short': 'Bình Dương', 'label': 'BÌNH DƯƠNG', 'code': '74', 'p34': '79', 'tinh': 'binh duong'},
+    {'num': 'III', 'en': 'Former Bà Rịa – Vũng Tàu Province', 'short': 'Bà Rịa – Vũng Tàu', 'label': 'BÀ RỊA – VŨNG TÀU', 'code': '77', 'p34': '79', 'tinh': 'ba ria'},
 ]
+# The nine provinces of 30 June 2025 around the city (index 3 on), each part of one of today's four.
+PROVINCES_MORE = [
+    ('Lâm Đồng', '68', '68', 'lam dong'), ('Đắk Nông', '67', '68', 'dak nong'), ('Bình Thuận', '60', '68', 'binh thuan'),
+    ('Đồng Nai', '75', '75', 'dong nai'), ('Bình Phước', '70', '75', 'binh phuoc'),
+    ('Tây Ninh', '72', '80', 'tay ninh'), ('Long An', '80', '80', 'long an'),
+    ('Đồng Tháp', '87', '82', 'dong thap'), ('Tiền Giang', '82', '82', 'tien giang'),
+]
+PROVINCES += [{'num': '', 'en': f'Former {n} Province', 'short': n, 'label': n.upper(), 'code': c, 'p34': p34, 'tinh': t}
+              for n, c, p34, t in PROVINCES_MORE]
+# Today's provinces whose wards are drawn: the city (79) and the four around it, with their folders.
+P34_DIRS = {'79': '79_ho_chi_minh', '68': '68_lam_dong', '75': '75_dong_nai', '80': '80_tay_ninh', '82': '82_dong_thap'}
+P34_CSV = {'79': 'ho-chi-minh', '68': 'lam-dong', '75': 'dong-nai', '80': 'tay-ninh', '82': 'dong-thap'}
+P34_NAME = {'79': 'Hồ Chí Minh City', '68': 'Lâm Đồng Province', '75': 'Đồng Nai City', '80': 'Tây Ninh Province', '82': 'Đồng Tháp Province'}
 # id, geoBoundaries names (2020; merged where the units were merged before 2025), name, type, province.
 # Types as on 30 June 2025: quận (urban district), huyện (rural district), thành phố (city).
 DISTRICTS = [
@@ -198,7 +222,72 @@ DISTRICTS = [
     ('cduc', ['Chau Duc'], 'Châu Đức', 'huyện', 2), ('xmoc', ['Xuyen Moc'], 'Xuyên Mộc', 'huyện', 2),
     ('ldat', ['Long Dien', 'Dat Do'], 'Long Đất', 'huyện', 2), ('pmy', ['Tan Thanh'], 'Phú Mỹ', 'thành phố', 2),
     ('cdao', ['Con Dao'], 'Côn Đảo', 'huyện', 2),
+    # The nine provinces around (index 3 on), as listed in the merger tables (huyen_cu). Ids are letters
+    # only, with the province's two letters first, so none clashes with the city's.
+    # Lâm Đồng. Đạ Tẻh was merged into Đạ Huoai before 2025 (geoBoundaries keeps both).
+    ('lddalat', ['Da Lat'], 'Đà Lạt', 'thành phố', 3), ('ldbaoloc', ['Bao Loc'], 'Bảo Lộc', 'thành phố', 3),
+    ('ldbaolam', ['Bao Lam'], 'Bảo Lâm', 'huyện', 3), ('ldcattien', ['Cat Tien'], 'Cát Tiên', 'huyện', 3),
+    ('lddahuoai', ['Da Huoai', 'Da Teh'], 'Đạ Huoai', 'huyện', 3), ('lddamrong', ['Dam Rong'], 'Đam Rông', 'huyện', 3),
+    ('lddilinh', ['Di Linh'], 'Di Linh', 'huyện', 3), ('lddonduong', ['Don Duong'], 'Đơn Dương', 'huyện', 3),
+    ('ldductrong', ['Duc Trong'], 'Đức Trọng', 'huyện', 3), ('ldlacduong', ['Lac Duong'], 'Lạc Dương', 'huyện', 3),
+    ('ldlamha', ['Lam Ha'], 'Lâm Hà', 'huyện', 3),
+    # Đắk Nông.
+    ('dngianghia', ['Gia Nghia'], 'Gia Nghĩa', 'thành phố', 4), ('dncujut', ['Cu Jut'], 'Cư Jút', 'huyện', 4),
+    ('dndakglong', ['Dak Glong'], 'Đăk Glong', 'huyện', 4), ('dndakmil', ['Dak Mil'], 'Đắk Mil', 'huyện', 4),
+    ('dndakrlap', ['Dak Rlap'], "Đắk R'Lấp", 'huyện', 4), ('dndaksong', ['Dak Song'], 'Đắk Song', 'huyện', 4),
+    ('dnkrongno', ['Krong No'], 'Krông Nô', 'huyện', 4), ('dntuyduc', ['Tuy Duc'], 'Tuy Đức', 'huyện', 4),
+    # Bình Thuận.
+    ('btphanthiet', ['Phan Thiet'], 'Phan Thiết', 'thành phố', 5), ('btlagi', ['La Gi'], 'La Gi', 'thị xã', 5),
+    ('btbacbinh', ['Bac Binh'], 'Bắc Bình', 'huyện', 5), ('btduclinh', ['Duc Linh'], 'Đức Linh', 'huyện', 5),
+    ('bthamtan', ['Ham Tan'], 'Hàm Tân', 'huyện', 5), ('bthtbac', ['Ham Thuan Bac'], 'Hàm Thuận Bắc', 'huyện', 5),
+    ('bthtnam', ['Ham Thuan Nam'], 'Hàm Thuận Nam', 'huyện', 5), ('btphuqui', ['Phu Quy'], 'Phú Quí', 'huyện', 5),
+    ('bttanhlinh', ['Tanh Linh'], 'Tánh Linh', 'huyện', 5), ('bttuyphong', ['Tuy Phong'], 'Tuy Phong', 'huyện', 5),
+    # Đồng Nai.
+    ('dibienhoa', ['Bien Hoa'], 'Biên Hòa', 'thành phố', 6), ('dilongkhanh', ['Long Khanh'], 'Long Khánh', 'thành phố', 6),
+    ('dicammy', ['Cam My'], 'Cẩm Mỹ', 'huyện', 6), ('didinhquan', ['Dinh Quan'], 'Định Quán', 'huyện', 6),
+    ('dilongthanh', ['Long Thanh'], 'Long Thành', 'huyện', 6), ('dinhontrach', ['Nhon Trach'], 'Nhơn Trạch', 'huyện', 6),
+    ('ditanphu', ['Tan Phu'], 'Tân Phú', 'huyện', 6), ('dithongnhat', ['Thong Nhat'], 'Thống Nhất', 'huyện', 6),
+    ('ditrangbom', ['Trang Bom'], 'Trảng Bom', 'huyện', 6), ('divinhcuu', ['Vinh Cuu'], 'Vĩnh Cửu', 'huyện', 6),
+    ('dixuanloc', ['Xuan Loc'], 'Xuân Lộc', 'huyện', 6),
+    # Bình Phước. Phú Riềng (split from Bù Gia Mập in 2015) has no geoBoundaries shape: it is cut
+    # out of Bù Gia Mập's along the new units it went into (see main).
+    ('bpdongxoai', ['Dong Xoai'], 'Đồng Xoài', 'thành phố', 7), ('bpbinhlong', ['Binh Long'], 'Bình Long', 'thị xã', 7),
+    ('bpchonthanh', ['Chon Thanh'], 'Chơn Thành', 'thị xã', 7), ('bpphuoclong', ['Phuoc Long'], 'Phước Long', 'thị xã', 7),
+    ('bpbudang', ['Bu Dang'], 'Bù Đăng', 'huyện', 7), ('bpbudop', ['Bu Dop'], 'Bù Đốp', 'huyện', 7),
+    ('bpbugiamap', ['Bu Gia Map'], 'Bù Gia Mập', 'huyện', 7), ('bpdongphu', ['Dong Phu'], 'Đồng Phú', 'huyện', 7),
+    ('bphonquan', ['Hon Quan'], 'Hớn Quản', 'huyện', 7), ('bplocninh', ['Loc Ninh'], 'Lộc Ninh', 'huyện', 7),
+    ('bpphurieng', [], 'Phú Riềng', 'huyện', 7),
+    # Tây Ninh.
+    ('tntayninh', ['Tay Ninh'], 'Tây Ninh', 'thành phố', 8), ('tnhoathanh', ['Hoa Thanh'], 'Hòa Thành', 'thị xã', 8),
+    ('tntrangbang', ['Trang Bang'], 'Trảng Bàng', 'thị xã', 8), ('tnbencau', ['Ben Cau'], 'Bến Cầu', 'huyện', 8),
+    ('tnchauthanh', ['Chau Thanh'], 'Châu Thành', 'huyện', 8), ('tndmchau', ['Duong Minh Chau'], 'Dương Minh Châu', 'huyện', 8),
+    ('tngodau', ['Go Dau'], 'Gò Dầu', 'huyện', 8), ('tntanbien', ['Tan Bien'], 'Tân Biên', 'huyện', 8),
+    ('tntanchau', ['Tan Chau'], 'Tân Châu', 'huyện', 8),
+    # Long An.
+    ('latanan', ['Tan An'], 'Tân An', 'thành phố', 9), ('lakientuong', ['Kien Tuong'], 'Kiến Tường', 'thị xã', 9),
+    ('labenluc', ['Ben Luc'], 'Bến Lức', 'huyện', 9), ('lacanduoc', ['Can Duoc'], 'Cần Đước', 'huyện', 9),
+    ('lacangiuoc', ['Can Giuoc'], 'Cần Giuộc', 'huyện', 9), ('lachauthanh', ['Chau Thanh'], 'Châu Thành', 'huyện', 9),
+    ('laduchoa', ['Duc Hoa'], 'Đức Hòa', 'huyện', 9), ('laduchue', ['Duc Hue'], 'Đức Huệ', 'huyện', 9),
+    ('lamochoa', ['Moc Hoa'], 'Mộc Hóa', 'huyện', 9), ('latanhung', ['Tan Hung'], 'Tân Hưng', 'huyện', 9),
+    ('latanthanh', ['Tan Thanh'], 'Tân Thạnh', 'huyện', 9), ('latantru', ['Tan Tru'], 'Tân Trụ', 'huyện', 9),
+    ('lathanhhoa', ['Thanh Hoa'], 'Thạnh Hóa', 'huyện', 9), ('lathuthua', ['Thu Thua'], 'Thủ Thừa', 'huyện', 9),
+    ('lavinhhung', ['Vinh Hung'], 'Vĩnh Hưng', 'huyện', 9),
+    # Đồng Tháp.
+    ('dtcaolanhtp', ['Thi xa Cao Lanh'], 'Cao Lãnh', 'thành phố', 10), ('dthongngutp', ['Thi xa Hong Ngu'], 'Hồng Ngự', 'thành phố', 10),
+    ('dtsadec', ['Sa Dec'], 'Sa Đéc', 'thành phố', 10), ('dtcaolanh', ['Huyen Cao Lanh'], 'Cao Lãnh', 'huyện', 10),
+    ('dtchauthanh', ['Chau Thanh'], 'Châu Thành', 'huyện', 10), ('dthongngu', ['Huyen Hong Ngu'], 'Hồng Ngự', 'huyện', 10),
+    ('dtlaivung', ['Lai Vung'], 'Lai Vung', 'huyện', 10), ('dtlapvo', ['Lap Vo'], 'Lấp Vò', 'huyện', 10),
+    ('dttamnong', ['Tam Nong'], 'Tam Nông', 'huyện', 10), ('dttanhong', ['Tan Hong'], 'Tân Hồng', 'huyện', 10),
+    ('dtthanhbinh', ['Thanh Binh'], 'Thanh Bình', 'huyện', 10), ('dtthapmuoi', ['Thap Muoi'], 'Tháp Mười', 'huyện', 10),
+    # Tiền Giang.
+    ('tgmytho', ['My Tho'], 'Mỹ Tho', 'thành phố', 11), ('tggocong', ['Go Cong'], 'Gò Công', 'thành phố', 11),
+    ('tgcailaytx', ['Thi xa Cai Lay'], 'Cai Lậy', 'thị xã', 11), ('tgcaibe', ['Cai Be'], 'Cái Bè', 'huyện', 11),
+    ('tgcailay', ['Huyen Cai Lay'], 'Cai Lậy', 'huyện', 11), ('tgchauthanh', ['Chau Thanh'], 'Châu Thành', 'huyện', 11),
+    ('tgchogao', ['Cho Gao'], 'Chợ Gạo', 'huyện', 11), ('tggcdong', ['Go Cong Dong'], 'Gò Công Đông', 'huyện', 11),
+    ('tggctay', ['Go Cong Tay'], 'Gò Công Tây', 'huyện', 11), ('tgtpdong', ['Tan Phu Dong'], 'Tân Phú Đông', 'huyện', 11),
+    ('tgtanphuoc', ['Tan Phuoc'], 'Tân Phước', 'huyện', 11),
 ]
+N_CITY_D = 38                                    # the city's own districts come first
 D_NOTES = {
     'tduc': 'A city within the city from 1 January 2021, formed from District 2, District 9 and the old Thủ Đức District (Resolution 1111/NQ-UBTVQH14).',
     'ldat': 'Formed on 1 January 2025 by merging Long Điền and Đất Đỏ districts (Resolution 1256/NQ-UBTVQH15).',
@@ -213,47 +302,74 @@ def load_feature(path):
     f = d['features'][0] if 'features' in d else d
     return shape(f['geometry']), f.get('properties', {})
 
+import unicodedata
+def bare(s): return ''.join(ch for ch in unicodedata.normalize('NFD', s.lower()) if unicodedata.category(ch) != 'Mn').replace('đ', 'd').replace('’', "'")
+
 def load_units(db):
+    """The wards and communes of 1 July 2025 of the city (168) and of the four provinces around it (417).
+    Each keeps 'p34', the code of the province it is in today."""
     units = []
-    for p in sorted(glob.glob(str(Path(db) / 'json/geojson/79_ho_chi_minh/wards/*.geojson'))):
-        g, pr = load_feature(p)
-        units.append({'code': pr['code'], 'name': pr['name'], 'full': pr['fullName'], 'areaOfficial': pr['areaKm2'],
-                      'geom': clean(proj(clean(g)))})
-    assert len(units) == 168, len(units)
     sql = (Path(db) / 'dataset-generation-scripts/resources/gis/sapnhapbando_geo_objects.sql').read_text(encoding='utf-8')
-    before = {m.group(1): (m.group(2), m.group(3)) for m in
-              re.finditer(r"\('(\d{5})', '([^']+)', '79', '[^']+', '([^']*)', NULL, NULL\)", sql)}
-    # The JSON places some tone marks the new way (Hoà); the merger text, like official documents,
-    # the traditional way (Hòa). Names are taken from the merger text, after checking they agree.
-    import unicodedata
-    bare = lambda s: ''.join(ch for ch in unicodedata.normalize('NFD', s.lower()) if unicodedata.category(ch) != 'Mn')
-    for u in units:
-        nm, txt = before[u['code']]
-        assert bare(nm) == bare(u['full']), (nm, u['full'])
-        u['full'] = unicodedata.normalize('NFC', nm)
-        u['from'] = txt
-        kind = next(k for k in ('phường', 'xã', 'đặc khu') if u['full'].lower().startswith(k + ' '))
-        u['type'] = kind
-        u['name'] = u['full'][len(kind) + 1:]
-    kinds = [u['type'] for u in units]
+    for p34, folder in P34_DIRS.items():
+        mine = []
+        for p in sorted(glob.glob(str(Path(db) / f'json/geojson/{folder}/wards/*.geojson'))):
+            g, pr = load_feature(p)
+            mine.append({'code': pr['code'], 'name': pr['name'], 'full': pr['fullName'], 'areaOfficial': pr['areaKm2'],
+                         'p34': p34, 'geom': clean(proj(clean(g)))})
+        before = {m.group(1): (m.group(2), m.group(3)) for m in
+                  re.finditer(r"\('(\d{5})', '((?:[^']|'')+)', '%s', '(?:[^']|'')+', '((?:[^']|'')*)', NULL, NULL\)" % p34, sql)}
+        before = {k: (a.replace("''", "'"), b.replace("''", "'")) for k, (a, b) in before.items()}
+        # The JSON places some tone marks the new way (Hoà); the merger text, like official documents,
+        # the traditional way (Hòa). Names are taken from the merger text, after checking they agree.
+        # A unit the merger text lacks keeps the JSON's name, and its sources come from the merger table.
+        for u in mine:
+            if u['code'] in before:
+                nm, txt = before[u['code']]
+                assert bare(nm) == bare(u['full']), (nm, u['full'])
+                u['full'] = unicodedata.normalize('NFC', nm)
+                u['from'] = txt
+            else:
+                u['full'] = unicodedata.normalize('NFC', u['full']); u['from'] = ''
+                print(f"   not in the merger text: {u['full']} ({u['code']})")
+            kind = next(k for k in ('phường', 'xã', 'đặc khu') if u['full'].lower().startswith(k + ' '))
+            u['type'] = kind
+            u['name'] = u['full'][len(kind) + 1:]
+        units += mine
+    counts = {p: sum(u['p34'] == p for u in units) for p in P34_DIRS}
+    assert counts == {'79': 168, '68': 124, '75': 95, '80': 96, '82': 102}, counts
+    kinds = [u['type'] for u in units if u['p34'] == '79']
     assert (kinds.count('phường'), kinds.count('xã'), kinds.count('đặc khu')) == (113, 54, 1), kinds
     return units
 
-def district_id(huyen):
-    name = re.sub(r'^(Huyện|Quận|Thành phố|Thị xã) ', '', huyen)
-    if huyen.startswith('Quận ') and name[0].isdigit(): name = 'Quận ' + name
+TYPE_OF = {'Huyện': 'huyện', 'Quận': 'quận', 'Thành phố': 'thành phố', 'Thị xã': 'thị xã'}
+def province_of(tinh):
+    t = bare(tinh)
+    hits = [i for i, pr in enumerate(PROVINCES) if pr['tinh'] in t]
+    assert len(hits) == 1, tinh
+    return hits[0]
+
+def district_id(huyen, tinh):
+    kind = next(k for k in TYPE_OF if huyen.startswith(k + ' '))
+    name = huyen[len(kind) + 1:]
+    if kind == 'Quận' and name[0].isdigit(): name = 'Quận ' + name
     if name == 'Long Điền': name = 'Long Đất'      # merged into Long Đất on 1 January 2025
-    ids = [d[0] for d in DISTRICTS if d[2] == name]
-    assert len(ids) == 1, huyen
+    pi = province_of(tinh)
+    ids = [d[0] for d in DISTRICTS if d[4] == pi and d[2] == name]
+    if len(ids) > 1: ids = [d[0] for d in DISTRICTS if d[4] == pi and d[2] == name and d[3] == TYPE_OF[kind]]
+    assert len(ids) == 1, (huyen, tinh, ids)
     return ids[0]
 
-def load_mapping(path, units):
+def load_mapping(folder, units):
+    """What each unit was formed from, from the merger tables of the five provinces."""
     import csv
-    rows = list(csv.DictReader(open(path, encoding='utf-8-sig')))
-    by_full = {u['full']: u for u in units}
-    import unicodedata
-    bare = lambda s: ''.join(ch for ch in unicodedata.normalize('NFD', s.lower()) if unicodedata.category(ch) != 'Mn')
-    by_bare = {bare(u['full']): u for u in units}
+    rows = []
+    for p34, f in P34_CSV.items():
+        rows += [dict(r, p34=p34) for r in csv.DictReader(open(Path(folder) / f'{f}.csv', encoding='utf-8-sig'))]
+    by_full = {(u['p34'], u['full']): u for u in units}
+    by_bare = {(u['p34'], bare(u['full'])): u for u in units}
+    # Ten communes of Đồng Nai became wards when it became a city (30 April 2026): match on the name alone.
+    by_name = {(u['p34'], bare(u['name'])): u for u in units}
+    strip = lambda s: re.sub(r'^(phuong|xa|dac khu) ', '', bare(s))
     for u in units: u['dset'], u['src'] = [], []
     # The resolution lists the units of 30 June 2025. A row for an older unit, merged into one of them
     # in an earlier round, shows through that unit (qua_don_vi), and its 'phan' describes the older
@@ -262,39 +378,57 @@ def load_mapping(path, units):
     # partly taken only when it went into more than one new unit, or its own row says so.
     targets, own_part = {}, {}
     for r in rows:
-        key = (r['qua_don_vi'] or r['xa_cu'], district_id(r['huyen_cu']))
-        targets.setdefault(key, set()).add(bare(r['xa_moi']))
+        key = (r['qua_don_vi'] or r['xa_cu'], district_id(r['huyen_cu'], r['tinh_cu']))
+        targets.setdefault(key, set()).add((r['p34'], bare(r['xa_moi'])))
         if not r['qua_don_vi']: own_part[key] = own_part.get(key, False) or r['phan'] != 'toan_bo'
     for r in rows:
-        u = by_full.get(r['xa_moi']) or by_bare[bare(r['xa_moi'])]
-        did = district_id(r['huyen_cu'])
+        u = by_full.get((r['p34'], r['xa_moi'])) or by_bare.get((r['p34'], bare(r['xa_moi']))) or by_name[(r['p34'], strip(r['xa_moi']))]
+        did = district_id(r['huyen_cu'], r['tinh_cu'])
         if did not in u['dset']: u['dset'].append(did)
         old = r['qua_don_vi'] or r['xa_cu']
         if not any(x[0] == old and x[1] == did for x in u['src']):
             u['src'].append([old, did, len(targets[(old, did)]) > 1 or own_part.get((old, did), False)])
     for u in units: assert u['dset'], u['full']
-    print(f"mapping: {len(rows)} rows; units from 2+ former districts: {sum(len(u['dset']) > 1 for u in units)}")
+    for u in units:
+        if not u['from']: u['from'] = ', '.join(x[0] for x in u['src'])
+    by_p = {}
+    for u in units: by_p[u['p34']] = by_p.get(u['p34'], 0) + (len(u['dset']) > 1)
+    print(f"mapping: {len(rows)} rows; units from 2+ former districts: {by_p}")
 
-def load_districts(adm2_path, city):
+def load_districts(adm2_path, units):
+    """Each former district's 2020 shape. Names repeat (ten 'Chau Thanh'), so among the features of that
+    name the one that overlaps most the units the resolution assigns to the district is taken."""
     G = json.loads(Path(adm2_path).read_text(encoding='utf-8'))
-    found = {}
+    region = unary_union([u['geom'] for u in units]).buffer(0)
+    x0, y0, x1, y1 = region.bounds
+    feats = {}
     for f in G['features']:
-        nm = f['properties']['shapeName']
         g = shape(f['geometry'])
         if g.representative_point().distance(g) > 0: continue
         gp = clean(proj(clean(g)))
-        inside = gp.intersection(city).area / gp.area
-        if inside < 0.5: continue
-        assert nm not in found, nm
-        found[nm] = gp
+        if not gp.intersects(box(x0, y0, x1, y1)): continue
+        feats.setdefault(f['properties']['shapeName'], []).append(gp)
+    assigned = {}
+    for u in units:
+        for did in u['dset']: assigned.setdefault(did, []).append(u['geom'])
     out = []
-    used = set()
     for did, keys, name, typ, prov in DISTRICTS:
-        g = unary_union([found[k] for k in keys]).buffer(0)
-        used.update(keys)
-        out.append({'id': did, 'n': name, 'type': typ, 'prov': prov, 'gb': g})
-    left = set(found) - used
-    assert not left, left
+        mine = unary_union(assigned[did]).buffer(0)
+        parts = []
+        for k in keys:
+            best = max(feats[k], key=lambda g: g.intersection(mine).area)
+            assert best.intersection(mine).area > 0.3 * min(best.area, mine.area), (did, k)
+            parts.append(best)
+        g = unary_union(parts).buffer(0) if parts else None
+        out.append({'id': did, 'n': name, 'type': typ, 'prov': prov, 'gb': g, 'mine': mine})
+    # Phú Riềng: cut from Bù Gia Mập's 2020 shape (which still covers it) along the new units it went
+    # into. Four of its five are wholly its own; Phước Bình also took three communes of Phước Long, whose
+    # own shape draws that line.
+    pr = next(d for d in out if d['id'] == 'bpphurieng'); bgm = next(d for d in out if d['id'] == 'bpbugiamap')
+    pl = next(d for d in out if d['id'] == 'bpphuoclong')
+    pr['gb'] = bgm['gb'].intersection(pr['mine'].buffer(30)).difference(pl['gb']).buffer(0)
+    bgm['gb'] = bgm['gb'].difference(pr['gb']).buffer(0)
+    for d in out: del d['mine']
     return out
 
 # ---------------------------------------------------------------- 1. one network of borders
@@ -339,6 +473,7 @@ def rebuild_faces(units, extra_lines):
 
 # ---------------------------------------------------------------- 2. former districts
 TOLERANCE = 1.0      # coverage simplification, in units (10 m): close up, borders follow their real curves
+TOLERANCE_MORE = 3.0  # the provinces around the city: 30 m (their wards are far larger; the edge with the city stays at 10 m)
 def assign_districts(units, dists):
     gb = [d['gb'] for d in dists]
     idx = {d['id']: i for i, d in enumerate(dists)}
@@ -462,20 +597,23 @@ def set_window(provs):
     ORIGIN[0], ORIGIN[1] = x0 - m, y0 - m
     return box(0, 0, x1 - x0 + 2 * m, y1 - y0 + 2 * m)
 
-def fit_country(provs, city, old_geoms):
-    """Hồ Chí Minh City's own outline (10 m) replaces the coarse one (0.7 km) of the three provinces it
-    was made from. Neighbours give up what overlaps it and take in the gaps up to it; a gap that
-    touches no neighbour is sea."""
+def fit_country(provs, region, old_geoms, land):
+    """The region's own outline (the city and the four provinces around it, 10 to 30 m) replaces the
+    coarse one (0.7 km) of the twelve old provinces it was made from. Neighbours, and the neighbouring
+    countries' land, give up what overlaps it and take in the gaps up to it; a gap that touches no
+    neighbour is sea. Returns the fitted land."""
     old = set(old_geoms)
-    coarse3 = unary_union([p['geom'] for p in provs if p['c'] in old]).buffer(0)
-    near = [p for p in provs if p['c'] not in old and p['geom'].distance(city) < 3000]
-    for p in near: p['geom'] = p['geom'].difference(city).buffer(0)
-    others = unary_union([p['geom'] for p in provs if p['c'] not in old])
-    gap = coarse3.difference(city).difference(others).buffer(0)
+    coarse = unary_union([p['geom'] for p in provs if p['c'] in old]).buffer(0)
+    near = [p for p in provs if p['c'] not in old and p['geom'].distance(region) < 3000]
+    for p in near: p['geom'] = p['geom'].difference(region).buffer(0)
+    land = land.difference(region).buffer(0)
+    nland = {'c': 'land', 'geom': land}
+    others = unary_union([p['geom'] for p in provs if p['c'] not in old] + [land])
+    gap = coarse.difference(region).difference(others).buffer(0)
     given = sea = 0.0
     for q in polys_of(gap):
         best, bl = None, 0
-        for p in near:
+        for p in near + [nland]:
             l = q.buffer(1).intersection(p['geom'].boundary).length
             if l > bl: best, bl = p, l
         if best is not None and bl > 50:           # at least 500 m of border with that neighbour
@@ -483,7 +621,9 @@ def fit_country(provs, city, old_geoms):
         else: sea += km2(q)
     for p in provs:
         if p['c'] in old: p['geom'] = old_geoms[p['c']]
-    print(f'country: HCMC fitted in; {given:.1f} km² of gap given to {len(near)} neighbouring provinces, {sea:.1f} km² left as sea')
+    print(f'country: the region fitted in; {given:.1f} km² of gap given to {len(near)} neighbouring provinces and the land '
+          f'beyond the border, {sea:.1f} km² left as sea')
+    return nland['geom']
 
 # English, with Vietnamese names: the type follows the name ("Đồng Nai Province", "Bàn Cờ Ward"), as in
 # the English the Vietnamese government uses; numbered units put it first ("District 1", "Ward 5").
@@ -572,7 +712,8 @@ def jade_tones(codes, nb):
 # Light, quiet tints, as on a modern street map and near the Atlat tones of Map Learning (lightness
 # 0.85–0.93): five shades per hue, 0.03 apart, so that the wards of one former district read as one
 # family and the white seams between them do the separating.
-THEMES = {'light': {'L': [0.95, 0.92, 0.89, 0.86, 0.83], 'C': 0.06}, 'dark': {'L': [0.47, 0.435, 0.40, 0.365, 0.33], 'C': 0.055}}
+THEMES = {'light': {'L': [0.95, 0.92, 0.89, 0.86, 0.83, 0.80], 'C': 0.06}, 'dark': {'L': [0.47, 0.435, 0.40, 0.365, 0.33, 0.295], 'C': 0.055}}
+# The city's units use the first five shades; the provinces around, whose wards sit in bigger clusters, all six.
 HUES = list(range(0, 360, 20))                     # eighteen hues to choose from
 def option_colour(h, s, th): return oklch(THEMES[th]['L'][s], THEMES[th]['C'], h + (5 if s % 2 else -5))
 DE_IN = 0.025      # the floor between wards of one former district (close shades of its hue)
@@ -614,7 +755,7 @@ def city_colours(items, group_of, edges, families):
         hue[g] = max(HUES, key=lambda h: (min([T[((h, 0), (n, 0))] for n in near] or [1]), -sum(1 for v in hue.values() if v == h)))
     for u in sorted(items, key=lambda u: -len(u['nb'])):
         same = {shade[c] for c in u['nb'] if c in shade and group_of(by[c]) == group_of(u)}
-        shade[u['c']] = next(s for s in range(5) if s not in same)
+        shade[u['c']] = next((s for s in range(5) if s not in same), 0)
     opt = lambda c: (hue[group_of(by[c])], shade[c])
     floor = {(a, b): DE_IN if families and group_of(by[a]) == group_of(by[b]) else DE_MIN for a, b in pairs}
     # Neighbouring families (former districts, or with the districts the districts themselves) differ in
@@ -672,8 +813,122 @@ def city_colours(items, group_of, edges, families):
     low = lambda f: min([x for x, g, _, _ in v if g == f] or [None])
     return best, len(set(hue.values())), low(DE_IN), low(DE_MIN), sum(x < f for x, f, _, _ in v) + len(clashes())
 
+
+# The plain land around the region (--other in index.html; the app is light only, the dark is for the
+# checks): the provinces beyond the four, and the neighbouring countries.
+PLAIN = {'light': '#ebe5d6', 'dark': '#2e2b25'}
+def _hue_of(hexc):
+    L, a, b = lab_of(hexc)
+    return math.degrees(math.atan2(b, a)) % 360
+
+def local_colours(items, group_of, families, nbs, fixed, plain, rounds=400, kicks=150):
+    """Colours for the units around the city, fitted to the city's, which stay as they are.
+    items: dicts with c; nbs: code → neighbour codes (items or fixed); fixed: code → (light, dark,
+    family key); plain: codes that touch the plain land. Floors as in city_colours: DE_IN inside one
+    family, DE_MIN across families, against the city's units and against the plain land; neighbouring
+    families at least HUE_GAP apart in hue. Returns the smallest ΔE of each kind and the pairs under
+    their floor."""
+    import random
+    rnd = random.Random(11)
+    NS = 6
+    _T = {}
+    def tval(a, b):
+        k = (a, b) if a <= b else (b, a)
+        if k not in _T: _T[k] = min(_de(option_colour(*a, th), option_colour(*b, th)) for th in THEMES)
+        return _T[k]
+    by = {u['c']: u for u in items}
+    fam = lambda c: group_of(by[c]) if c in by else ('fixed', fixed[c][2])
+    cache = {}
+    def de_fixed(o, hexes):
+        k = (o, hexes)
+        if k not in cache: cache[k] = min(_de(option_colour(*o, 'light'), hexes[0]), _de(option_colour(*o, 'dark'), hexes[1]))
+        return cache[k]
+    fhue = {}
+    for c, (cl, cd, key) in fixed.items(): fhue.setdefault(('fixed', key), _hue_of(cl))
+    pairs = sorted({tuple(sorted((u['c'], n))) for u in items for n in nbs[u['c']] if n in by or n in fixed})
+    G = sorted({group_of(u) for u in items}, key=str)
+    gnb = {g: set() for g in G}
+    for a, b in pairs:
+        fa, fb = fam(a), fam(b)
+        if fa != fb:
+            if fa in gnb: gnb[fa].add(fb)
+            if fb in gnb: gnb[fb].add(fa)
+    hue, shade = {}, {}
+    hgap = lambda a, b: min(abs(a - b) % 360, 360 - abs(a - b) % 360)
+    huev = lambda f: fhue[f] if f in fhue else hue.get(f)
+    for g in sorted(G, key=lambda g: -len(gnb[g])):
+        near = [huev(n) for n in gnb[g] if huev(n) is not None]
+        hue[g] = max(HUES, key=lambda h: (min([hgap(h, n) for n in near] or [180]), -sum(1 for v in hue.values() if v == h)))
+    opt = lambda c: (hue[group_of(by[c])], shade[c])
+    for u in sorted(items, key=lambda u: -len(nbs[u['c']])):
+        same = {shade[n] for n in nbs[u['c']] if n in shade and fam(n) == group_of(u)}
+        free = [s for s in range(NS) if s not in same] or list(range(NS))
+        shade[u['c']] = free[0]
+    def val(a, b):
+        f = DE_IN if families and fam(a) == fam(b) else DE_MIN
+        if a in by and b in by: x = tval(opt(a), opt(b))
+        else:
+            o, h = (opt(a), fixed[b]) if a in by else (opt(b), fixed[a])
+            x = de_fixed(o, (h[0], h[1]))
+        return x, f
+    border = {}
+    for a, b in pairs:
+        fa, fb = fam(a), fam(b)
+        if fa != fb and (fa in hue or fb in hue): border.setdefault(tuple(sorted((fa, fb), key=str)), (a, b))
+    clashes = lambda: [ab for (fa, fb), ab in border.items() if hgap(huev(fa), huev(fb)) < HUE_GAP]
+    pl = (PLAIN['light'], PLAIN['dark'])
+    def vals():
+        v = [(*val(a, b), a, b) for a, b in pairs]
+        return v + [(de_fixed(opt(c), pl), DE_MIN, c, None) for c in plain]
+    def score():
+        v = vals()
+        return (-len(clashes()), min(x / f for x, f, _, _ in v), -sum(x < f for x, f, _, _ in v))
+    def worst():
+        return [(0, a, b) for a, b in clashes()[:3]] + sorted((x / f, a, b) for x, f, a, b in vals())[:6]
+    def climb(best):
+        for it in range(rounds):
+            moved = False
+            for _, a, b in worst():
+                cands = []
+                for c in (a, b):
+                    if c is None or c not in by: continue
+                    g = group_of(by[c])
+                    same = {shade[n] for n in nbs[c] if n in by and group_of(by[n]) == g}
+                    cands += [('s', c, s) for s in range(NS) if s != shade[c] and s not in same]
+                    cands += [('h', g, h) for h in HUES if h != hue[g]]
+                rnd.shuffle(cands)
+                for kind, key, v in cands:
+                    d = shade if kind == 's' else hue
+                    old = d[key]; d[key] = v
+                    sc = score()
+                    if sc > best: best = sc; moved = True; break
+                    d[key] = old
+                if moved: break
+            if not moved: return best
+        return best
+    best = climb(score())
+    # When stuck, shake: give the families at the worst pair and their neighbours random hues, climb
+    # again, and keep the result only if it is better.
+    for kick in range(kicks):
+        if best[0] == 0 and best[1] >= 1.02: break
+        saved = (dict(hue), dict(shade))
+        _, a, b = worst()[0]
+        fs = sorted({group_of(by[c]) for c in (a, b) if c in by}, key=str)
+        if not fs: break
+        g0 = fs[0]
+        for g in rnd.sample(sorted({g0} | {n for n in gnb[g0] if n in hue}, key=str), k=min(2, 1 + len([n for n in gnb[g0] if n in hue]))):
+            hue[g] = rnd.choice(HUES)
+        trial = climb(score())
+        if trial > best: best = trial
+        else: hue, shade = saved
+    for u in items:
+        u['cl'], u['cd'] = option_colour(*opt(u['c']), 'light'), option_colour(*opt(u['c']), 'dark')
+    v = vals()
+    low = lambda f: min([x for x, g, _, _ in v if g == f] or [None])
+    return low(DE_IN), low(DE_MIN), sum(x < f for x, f, _, _ in v) + len(clashes())
+
 # ---------------------------------------------------------------- main
-def main(db, adm2, mapping, vn63):
+def main(db, adm2, mapping_dir, vn63, out_json=None):
     # The country first: it fixes the drawn window, and with it the origin of every coordinate.
     provs, land_ll, borders_ll, deco_ll = load_country(vn63)
     ext = set_window(provs)
@@ -681,19 +936,24 @@ def main(db, adm2, mapping, vn63):
     print(f'window: {ext.bounds[2] / 100:.0f} km × {ext.bounds[3] / 100:.0f} km')
 
     units = load_units(db)
-    load_mapping(mapping, units)
-    city0 = unary_union([u['geom'] for u in units]).buffer(0)
-    dists = load_districts(adm2, city0)
-    print(f'former districts: {len(dists)}')
+    load_mapping(mapping_dir, units)
+    dists = load_districts(adm2, units)
+    print(f'former districts: {len(dists)}; by former province: ' +
+          ', '.join(f"{pr['short']} {sum(d['prov'] == i for d in dists)}" for i, pr in enumerate(PROVINCES)))
+    assert [sum(d['prov'] == i for d in dists) for i in range(len(PROVINCES))] == [22, 9, 7, 11, 8, 10, 11, 11, 9, 15, 12, 11]
+    region0 = unary_union([u['geom'] for u in units]).buffer(0)
 
-    # 1–2. Faces of one network, with the old district lines added inside the units they cut.
+    # 1–2. Faces of one network (the city and the four provinces together, so that they share every
+    # edge), with the old district lines added inside the units they cut.
     cuts = assign_districts(units, dists)
     split = [u for u in units if u['split']]
     print(f'units cut by a former district line: {len(split)}')
     faces, owner = rebuild_faces(units, cuts)
     fd = district_of_faces(units, dists, faces, owner)
 
-    # Atoms: one piece per (unit, district). They tile the city exactly, so they simplify as one coverage.
+    # Atoms: one piece per (unit, district). They tile the region exactly, so they simplify as one
+    # coverage: all at 10 m, then the provinces' pieces again at TOLERANCE_MORE with their outer edges
+    # held, so the edge they share with the city does not move.
     atoms = {}
     for k, f in enumerate(faces):
         if owner[k] is None: continue
@@ -703,7 +963,12 @@ def main(db, adm2, mapping, vn63):
     assert shapely.coverage_is_valid(geoms), 'atoms do not form a coverage'
     print(f'atoms: {len(geoms)}; vertices before {int(shapely.get_num_coordinates(geoms).sum()):,}')
     simp = list(shapely.coverage_simplify(geoms, tolerance=TOLERANCE))
-    print(f'vertices after {int(shapely.get_num_coordinates(simp).sum()):,}')
+    more = [n for n, (ui, di) in enumerate(keys) if units[ui]['p34'] != '79']
+    s2 = list(shapely.coverage_simplify([simp[n] for n in more], tolerance=TOLERANCE_MORE, simplify_boundary=False))
+    for n, g in zip(more, s2): simp[n] = g
+    assert shapely.coverage_is_valid(simp), 'the simplified pieces do not form a coverage'
+    print(f'vertices after {int(shapely.get_num_coordinates(simp).sum()):,} (the city at {TOLERANCE * 10:.0f} m, '
+          f'the provinces around at {TOLERANCE_MORE * 10:.0f} m)')
     # Specks: a piece under ~500 m² that touches another atom (a sliver from a hairline gap in the
     # source, cut off by the simplification) joins the atom it shares most border with. Islets in
     # the sea touch nothing and stay.
@@ -737,18 +1002,28 @@ def main(db, adm2, mapping, vn63):
     for di, d in enumerate(dists):
         d['final'] = unary_union(by_dist.get(di, [])).buffer(0)
         d['area'] = km2(d['final'])
-        d['dev'] = d['area'] / km2(d['gb'].intersection(city0)) - 1
-    city = unary_union([u['final'] for u in units]).buffer(0)
+        d['dev'] = d['area'] / km2(d['gb'].intersection(region0)) - 1
+    cityu = [u for u in units if u['p34'] == '79']
+    city = unary_union([u['final'] for u in cityu]).buffer(0)
+    region = unary_union([u['final'] for u in units]).buffer(0)
+    p34geom = {p: unary_union([u['final'] for u in units if u['p34'] == p]).buffer(0) for p in P34_DIRS}
 
     name_of = {i: d['n'] for i, d in enumerate(dists)}
     for u in units:
         drawn = [di for _, di in u['parts']]
         u['minor'] = [i for i in u['allowed'] if i not in drawn]
-        if u['split']:
+        if u['split'] and u['minor']:
             print('  cut:', u['full'], ' / '.join(f"{name_of[di]} {s:.0%}" for s, di in u['parts']),
-                  ('| no piece drawn for ' + ', '.join(name_of[i] for i in u['minor'])) if u['minor'] else '')
+                  '| no piece drawn for ' + ', '.join(name_of[i] for i in u['minor']))
     for d in dists:
-        if abs(d['dev']) > 0.03: print(f"  district area vs geoBoundaries: {d['n']} {d['dev']:+.1%}")
+        if abs(d['dev']) > 0.05: print(f"  district area vs geoBoundaries: {d['n']} ({PROVINCES[d['prov']]['short']}) {d['dev']:+.1%}")
+    # Each province: its official area against the wards' listed areas and their drawn area.
+    for p, folder in P34_DIRS.items():
+        if p == '79': continue
+        _, pr = load_feature(Path(db) / f'json/geojson/{folder}/{folder}.geojson')
+        off = float(pr['areaKm2']); listed = sum(float(u['areaOfficial']) for u in units if u['p34'] == p); drawn = km2(p34geom[p])
+        flag = '  <- over 1 %' if abs(drawn / off - 1) > 0.01 or abs(listed / off - 1) > 0.01 else ''
+        print(f'  area {P34_NAME[p]}: official {off:,.1f} km², wards listed {listed:,.1f} ({listed / off - 1:+.2%}), drawn {drawn:,.1f} ({drawn / off - 1:+.2%}){flag}')
 
     # Order: the former districts as listed above (the national code list), units by their code.
     dorder = list(range(len(dists)))
@@ -771,14 +1046,16 @@ def main(db, adm2, mapping, vn63):
     W = []
     for ui in uorder:
         u = units[ui]
-        W.append({'c': u['code'], 'n': u['name'], 'full': f"{u['name']} {WORD[u['type']]}", 'vi': u['full'], 'type': u['type'], 'stt': u['stt'],
-                  'r': dists[u['dist']]['stt'] - 1, 'area': u['areaOfficial'], 'areaMap': round(km2(u['final']), 2),
-                  'parts': [[dists[di]['id'], max(1, round(s * 100))] for s, di in u['parts']] + [[dists[i]['id'], 0] for i in u['minor']],
-                  'src': [[english_old_unit(old), did, part] for old, did, part in u['src']], **facts(u['final'])})
+        it = {'c': u['code'], 'n': u['name'], 'full': f"{u['name']} {WORD[u['type']]}", 'vi': u['full'], 'type': u['type'], 'stt': u['stt'],
+              'r': dists[u['dist']]['stt'] - 1, 'area': u['areaOfficial'], 'areaMap': round(km2(u['final']), 2),
+              'parts': [[dists[di]['id'], max(1, round(s * 100))] for s, di in u['parts']] + [[dists[i]['id'], 0] for i in u['minor']],
+              'src': [[english_old_unit(old), did, part] for old, did, part in u['src']], **facts(u['final'])}
+        if u['p34'] != '79': it['p'] = u['p34']
+        W.append(it)
     def d_names(d):
         if d['n'].startswith('Quận '): return d['n'].replace('Quận', 'District'), d['n'].replace('Quận', 'District'), d['n']
-        en = {'quận': 'District', 'huyện': 'District', 'thành phố': 'City'}[d['type']]
-        vi = {'quận': 'Quận', 'huyện': 'Huyện', 'thành phố': 'Thành phố'}[d['type']]
+        en = {'quận': 'District', 'huyện': 'District', 'thành phố': 'City', 'thị xã': 'Town'}[d['type']]
+        vi = {'quận': 'Quận', 'huyện': 'Huyện', 'thành phố': 'Thành phố', 'thị xã': 'Thị xã'}[d['type']]
         return d['n'], f"{d['n']} {en}", f"{vi} {d['n']}"
     Dl = []
     for di in dorder:
@@ -786,24 +1063,32 @@ def main(db, adm2, mapping, vn63):
         share = lambda u: next((s for s, dj in u['parts'] if dj == di), 0)
         wards = sorted((u['stt'], u['code'], share(u)) for u in units if di in u['allowed'])
         n, full, vi = d_names(d)
-        Dl.append({'c': d['id'], 'n': n, 'full': full, 'vi': vi, 'type': d['type'], 'stt': d['stt'], 'r': d['prov'], 'area': round(d['area'], 1),
-                   'wards': [[c, max(1, round(s * 100)) if s else 0] for _, c, s in wards], 'note': D_NOTES.get(d['id'], ''),
-                   **facts(d['final'])})
+        it = {'c': d['id'], 'n': n, 'full': full, 'vi': vi, 'type': d['type'], 'stt': d['stt'], 'r': d['prov'], 'area': round(d['area'], 1),
+              'wards': [[c, max(1, round(s * 100)) if s else 0] for _, c, s in wards], 'note': D_NOTES.get(d['id'], ''),
+              **facts(d['final'])}
+        if d['prov'] >= 3: it.update({'p': PROVINCES[d['prov']]['code'], 'p34': PROVINCES[d['prov']]['p34']})
+        Dl.append(it)
     for it in W + Dl:
         if it['c'] in (cd['code'], 'cdao'): it['far'] = True
+    isc = lambda it: 'p' not in it                    # one of the city's own units
     for level in (W, Dl):
         nb = neighbours(level)
         by = {it['c']: it for it in level}
-        for it in level: it['nb'] = sorted(nb[it['c']], key=lambda c: by[c]['stt'])
+        for it in level:
+            alln = sorted(nb[it['c']], key=lambda c: by[c]['stt'])
+            if isc(it):     # the city's units keep the city's neighbours; those across its edge go apart
+                it['nb'] = [c for c in alln if isc(by[c])]
+                x = [c for c in alln if not isc(by[c])]
+                if x: it['nbx'] = x
+            else: it['nb'] = alln
     def norm(s):
-        import unicodedata
         s = s.lower().replace('đ', 'd')
         s = ''.join(ch for ch in unicodedata.normalize('NFD', s) if unicodedata.category(ch) != 'Mn')
         return re.sub(r'\s+', ' ', re.sub(r'[^a-z0-9 ]+', ' ', s)).strip()
     for level in (W, Dl):
-        ns = [norm(it['n']) for it in level]
+        ns = [norm(it['n']) for it in level if isc(it)]
         dup = sorted({n for n in ns if ns.count(n) > 1})
-        if dup: print('  same name without tone marks (typed bare, the app accepts the one asked about):', dup)
+        if dup: print('  same name without tone marks, in the city (typed bare, the app accepts the one asked about):', dup)
 
     def group_box(items):
         bs = [it['box'] for it in items]
@@ -811,7 +1096,7 @@ def main(db, adm2, mapping, vn63):
         x1 = max(b[0] + b[2] for b in bs); y1 = max(b[1] + b[3] for b in bs)
         return [x0, y0, x1 - x0, y1 - y0]
     wgroups = []
-    for di in dorder:
+    for di in dorder[:N_CITY_D]:
         d = dists[di]
         items = [it for it in W if it['r'] == d['stt'] - 1]
         far = [it for it in items if not it.get('far')] or items
@@ -823,12 +1108,16 @@ def main(db, adm2, mapping, vn63):
         items = [it for it in Dl if it['r'] == pi]
         geom = unary_union([dists[di]['final'] for di in range(len(dists)) if dists[di]['prov'] == pi]).buffer(0)
         old_geoms[pr['code']] = geom
+        if pi >= 3: continue
         far = [it for it in items if not it.get('far')] or items
         lab, sz = label_point(geom.difference(cd['final'].buffer(100)) if pi == 2 else geom)
-        dgroups.append({**pr, 'bbox': group_box(far), 'area': round(km2(geom), 1), 'lab': lab, 'sz': sz})
+        dgroups.append({**{k: pr[k] for k in ('num', 'en', 'short', 'label', 'code')}, 'bbox': group_box(far), 'area': round(km2(geom), 1), 'lab': lab, 'sz': sz})
 
-    # 4. The country: 63 provinces (until 30 June 2025) and the 34 they became (from 1 July 2025).
-    fit_country(provs, city, old_geoms)
+    # 4. The country: 63 provinces (until 30 June 2025) and the 34 they became (from 1 July 2025),
+    # fitted to the region's outline (the city and the four provinces), and so are the neighbouring
+    # countries (Cambodia, along Tây Ninh, Long An and Đồng Tháp).
+    land_g = clean(proj(unary_union(land_ll)))
+    land_g = fit_country(provs, region, old_geoms, land_g)
     g34 = group34(provs, db)
     NAME63 = {'79': 'Hồ Chí Minh', '77': 'Bà Rịa – Vũng Tàu', '46': 'Huế'}
     CAPITAL, CITY63 = '01', {'31', '48', '92', '79', '46'}
@@ -837,14 +1126,15 @@ def main(db, adm2, mapping, vn63):
         n = NAME63.get(p['c'], p['n'])
         kind = 'capital' if p['c'] == CAPITAL else 'city' if p['c'] in CITY63 else 'province'
         full = n if kind == 'capital' else f"{n} {'City' if kind == 'city' else 'Province'}"
-        # The three provinces that became the city are drawn by its own units; their outline here is
-        # only for taps and names, so it is kept coarse (200 m).
+        # The twelve provinces drawn by their own units (the city's three and the nine around it):
+        # their outline here is only for taps and names, so it is kept coarse (200 m).
         g = p['geom'].simplify(20, preserve_topology=True) if p['c'] in old_geoms else p['geom']
         P63.append({'c': p['c'], 'n': n, 'full': full, 'kind': kind, 'area': p['area'], 'pop': p['pop'], 'g': p['g'],
-                    'hcmc': p['c'] in old_geoms, 'note': PROVINCE_NOTES.get(p['c'], ''), **facts(g)})
-    # Neighbours from the full shapes: the three that became the city are kept coarse above, and
-    # coarse edges no longer coincide with their neighbours' edges.
-    nb63 = neighbours([{'c': p['c'], 'd': encode(rings_of(q['geom']))} if p['hcmc'] else p for p, q in zip(P63, provs)])
+                    'hcmc': p['c'] in old_geoms and PROVINCES[[q['code'] for q in PROVINCES].index(p['c'])]['p34'] == '79',
+                    'units': p['c'] in old_geoms, 'note': PROVINCE_NOTES.get(p['c'], ''), **facts(g)})
+    # Neighbours from the full shapes: the twelve are kept coarse above, and coarse edges no longer
+    # coincide with their neighbours' edges.
+    nb63 = neighbours([{'c': p['c'], 'd': encode(rings_of(q['geom']))} if p['units'] else p for p, q in zip(P63, provs)])
     for p in P63: p['nb'] = sorted(nb63[p['c']])
     P34 = []
     for code, g in sorted(g34.items()):
@@ -853,8 +1143,11 @@ def main(db, adm2, mapping, vn63):
         full = g['n'] if kind == 'capital' else f"{g['n']} {'City' if kind == 'city' else 'Province'}"
         lab, sz = label_point(geom)
         main = max(polys_of(geom), key=lambda q: q.area)
-        P34.append({'c': code, 'n': g['n'], 'full': full, 'kind': kind, 'area': g['area'], 'members': sorted(g['members']),
-                    'hcmc': code == '79', 'note': P34_NOTES.get(code, ''), 'lab': lab, 'sz': sz, 'box': to_box(main.bounds)})
+        q = {'c': code, 'n': g['n'], 'full': full, 'kind': kind, 'area': g['area'], 'members': sorted(g['members']),
+             'hcmc': code == '79', 'note': P34_NOTES.get(code, ''), 'lab': lab, 'sz': sz, 'box': to_box(main.bounds)}
+        if code in P34_DIRS and code != '79':
+            q.update({'units': True, 'areaMap': round(km2(geom), 1)})
+        P34.append(q)
     by63 = {p['c']: p for p in P63}
     for q in P34:
         q['nb'] = sorted({by63[n]['g'] for m in q['members'] for n in by63[m]['nb']} - {q['c']})
@@ -865,30 +1158,43 @@ def main(db, adm2, mapping, vn63):
     for q in P34: q['tone'] = t34.get(q['c'], -1)
     print(f'colours, provinces: closest neighbouring provinces ΔE {l63:.3f} (63) and {l34:.3f} (34), normal and colour-blind')
 
-    # Colours of the city's units, now that the provinces across its edge have theirs: one hue family
-    # per former district for the wards, a colour per former district for the districts.
-    def touching(level, tone_of):
-        segs = {u['c']: segments(parse_rings(u['d'])) for u in level}
-        out = {}
-        for p in P63:
-            if p['hcmc']: continue
-            sp = segments(parse_rings(p['d']))
-            for u in level:
-                if segs[u['c']] & sp: out.setdefault(u['c'], set()).add(tone_of(p))
-        return out
-    _, fw, win, wout, wbad = city_colours(W, lambda u: u['r'], touching(W, lambda p: b34[p['g']]['tone']), True)
-    _, _, _, dout, dbad = city_colours(Dl, lambda d: d['c'], touching(Dl, lambda p: p['tone']), False)
-    print(f'colours, wards: {fw} hue families; closest pair inside a former district ΔE {win:.3f} (floor {DE_IN}), across district lines '
-          f'and against the provinces {wout:.3f} (floor {DE_MIN}); pairs under their floor: {wbad} (normal and colour-blind, both themes)')
-    print(f'colours, districts: closest touching pair ΔE {dout:.3f}, pairs under {DE_MIN}: {dbad}')
+    # Colours. The city's own units first, as before, on their own; then the units around, fitted to
+    # them: the wards of each province shades of one hue (its family), each district its own colour.
+    Wc, Wm = [it for it in W if isc(it)], [it for it in W if not isc(it)]
+    Dc, Dm = [it for it in Dl if isc(it)], [it for it in Dl if not isc(it)]
+    _, fw, win, wout, wbad = city_colours(Wc, lambda u: u['r'], {}, True)
+    _, _, _, dout, dbad = city_colours(Dc, lambda d: d['c'], {}, False)
+    print(f'colours, city wards: {fw} hue families; closest pair inside a former district ΔE {win:.3f} (floor {DE_IN}), '
+          f'across district lines {wout:.3f} (floor {DE_MIN}); pairs under their floor: {wbad}')
+    print(f'colours, city districts: closest touching pair ΔE {dout:.3f}, pairs under {DE_MIN}: {dbad}')
+    # Which units touch the plain land (the provinces beyond, and Cambodia).
+    plain_g = unary_union([p['geom'] for p in provs if p['c'] not in old_geoms and p['g'] not in P34_DIRS] + [land_g]).buffer(0)
+    reach = plain_g.buffer(3)
+    def plain_of(level):
+        return {it['c'] for it in level if (units_by.get(it['c']) or dist_by.get(it['c'])).boundary.intersection(reach).length >= 3}
+    units_by = {u['code']: u['final'] for u in units}
+    dist_by = {d['id']: d['final'] for d in dists}
+    fixw = {it['c']: (it['cl'], it['cd'], it['r']) for it in Wc}
+    fixd = {it['c']: (it['cl'], it['cd'], it['c']) for it in Dc}
+    nbw = {it['c']: it['nb'] for it in Wm}
+    nbd = {it['c']: it['nb'] for it in Dm}
+    win2, wout2, wbad2 = local_colours(Wm, lambda u: ('p', u['r']), True, nbw, fixw, plain_of(Wm))
+    _, dout2, dbad2 = local_colours(Dm, lambda d: d['c'], False, nbd, fixd, plain_of(Dm))
+    print(f'colours, province wards: closest pair inside a former district ΔE {win2:.3f} (floor {DE_IN}), across district lines, '
+          f'against the city and the plain land {wout2:.3f} (floor {DE_MIN}); pairs under their floor: {wbad2}')
+    print(f'colours, province districts: closest pair ΔE {dout2:.3f}, pairs under {DE_MIN}: {dbad2}')
+    if os.environ.get('LOOSE'): print('WARNING: colour pairs under their floor') if wbad or dbad or wbad2 or dbad2 else None
+    else: assert wbad == dbad == wbad2 == dbad2 == 0, 'a colour pair is under its floor'
     hl = min(_de(u[k], '#ffd43b') for u in W + Dl for k in ('cl', 'cd'))
-    gr = min(min(_de(u['cl'], GREY['light']), _de(u['cd'], GREY['dark'])) for u in W + Dl)
+    gr = min(min(_de(u['cl'], GREY['light']), _de(u['cd'], GREY['dark'])) for u in W + Dl if 'p' not in u)   # only the city's units turn grey
     print(f'colours: the yellow of a selected unit is at least ΔE {hl:.3f} from every fill, the grey around a picked one {gr:.3f}')
-    # Around Vietnam: neighbouring countries and their borders, inside the window.
-    land = clean(proj(unary_union(land_ll))).intersection(ext)
+    # Around Vietnam: neighbouring countries and their borders, inside the window. The land borders
+    # along the region follow its outline.
+    land = land_g.intersection(ext).simplify(3.0)
     land_polys = [encode(rings_of(q)) for q in polys_of(land) if q.area > 2e4]
-    bl = [proj(b).intersection(ext) for b in borders_ll]
-    borders = [l for g in bl for l in lines_of(g)]
+    near_edge = region.boundary.buffer(300)
+    bl = [proj(b).intersection(ext).difference(near_edge) for b in borders_ll]
+    borders = [l for g in bl for l in lines_of(g)] + lines_of(shapely.line_merge(region.boundary.intersection(land_g.buffer(2))).simplify(3.0))
     # Names: seas, countries and capitals from Vietnam 63, kept if inside the window; the two
     # archipelagos; and the bay off Vũng Tàu, once zoomed in.
     inside = lambda pt: 0 < pt[0] < ext.bounds[2] and 0 < pt[1] < ext.bounds[3]
@@ -905,36 +1211,45 @@ def main(db, adm2, mapping, vn63):
         'grid': {'lon': list(range(96, 126)), 'lat': list(range(0, 31)), 'tropic': 23.4367},
     }
     for w in deco['water']:
-        assert not city.contains(Point(w['at'])), w['t']
+        assert not region.contains(Point(w['at'])), w['t']
     vn_main = unary_union([p['geom'] for p in provs if p['c'] not in ('48', '56')] + [p['geom'].intersection(box(0, 0, xy(110, 12)[0], ext.bounds[3])) for p in provs if p['c'] in ('48', '56')])
-    region = city.difference(cd['final'].buffer(100)).buffer(9000)
+    region_box = city.difference(cd['final'].buffer(100)).buffer(9000)
     out = {
         'meta': {
             'proj': {'lat0': LAT0, 'lon0': LON0, 'R': RADIUS, 'ox': ORIGIN[0], 'oy': ORIGIN[1]}, 'm_per_unit': M_PER_UNIT,
             'extent': to_box(ext.bounds), 'mainland_bbox': to_box(mainland.bounds), 'territory_bbox': to_box(city.bounds),
-            'cd_box': W[[it['c'] for it in W].index(cd['code'])]['box'], 'region_bbox': to_box(region.bounds),
+            'cd_box': W[[it['c'] for it in W].index(cd['code'])]['box'], 'region_bbox': to_box(region_box.bounds),
+            'more_bbox': to_box(region.bounds),
             'country_bbox': to_box(vn_main.bounds), 'vn_bbox': to_box(unary_union([p['geom'] for p in provs]).bounds),
-            'built': date.today().isoformat(), 'area_official': round(sum(u['areaOfficial'] for u in units), 2),
+            'built': date.today().isoformat(), 'area_official': round(sum(float(u['areaOfficial']) for u in cityu), 2),
             'area_city': 6772.59, 'area_vietnam': round(sum(g['area'] for g in g34.values()), 2), 'area_map': round(km2(city), 1),
             'jade': JADE,
         },
         'outline': encode(rings_of(city)),
-        'w': {'units': W, 'groups': wgroups},
-        'd': {'units': Dl, 'groups': dgroups},
+        'w': {'units': Wc, 'groups': wgroups, 'more': Wm},
+        'd': {'units': Dc, 'groups': dgroups, 'more': Dm,
+              'provs': [{**{k: pr[k] for k in ('en', 'short', 'code', 'p34')}} for pr in PROVINCES[3:]]},
         'p63': P63, 'p34': P34,
         'land': land_polys, 'borders': encode_lines(borders),
         'deco': deco,
     }
+    assert len(Wc) == 168 and len(Wm) == 417 and len(Dc) == 38 and len(Dm) == 98, (len(Wc), len(Wm), len(Dc), len(Dm))
+    print(f'units: wards {len(Wc)} + {len(Wm)} = {len(W)}; districts {len(Dc)} + {len(Dm)} = {len(Dl)}')
     blob = json.dumps(out, ensure_ascii=False, separators=(',', ':'))
-    html = INDEX.read_text(encoding='utf-8')
-    new, n = re.subn(r'(<script id="map-data" type="application/json">).*?(</script>)',
-                     lambda m: m.group(1) + blob + m.group(2), html, count=1, flags=re.S)
-    assert n == 1
-    INDEX.write_text(new, encoding='utf-8')
-    print(f'wrote {len(blob):,} bytes: wards {sum(len(u["d"]) for u in W):,}, districts {sum(len(d["d"]) for d in Dl):,}, '
-          f'provinces {sum(len(p["d"]) for p in P63):,}, land {sum(map(len, land_polys)):,}, borders {len(out["borders"]):,}')
-    print(f'area: wards listed {out["meta"]["area_official"]} km², city on the map {out["meta"]["area_map"]} km², Vietnam {out["meta"]["area_vietnam"]} km²')
+    if out_json:
+        Path(out_json).write_text(blob, encoding='utf-8')
+    else:
+        html = INDEX.read_text(encoding='utf-8')
+        new, n = re.subn(r'(<script id="map-data" type="application/json">).*?(</script>)',
+                         lambda m: m.group(1) + blob + m.group(2), html, count=1, flags=re.S)
+        assert n == 1
+        INDEX.write_text(new, encoding='utf-8')
+    sz = lambda x: len(json.dumps(x, ensure_ascii=False, separators=(',', ':')).encode())
+    print(f"wrote {len(blob.encode()):,} bytes{' to ' + out_json if out_json else ''}: city wards {sz(Wc):,} (outlines {sum(len(u['d']) for u in Wc):,}), "
+          f"province wards {sz(Wm):,} (outlines {sum(len(u['d']) for u in Wm):,}), city districts {sz(Dc):,}, province districts {sz(Dm):,}, "
+          f"p63 {sz(P63):,}, p34 {sz(P34):,}, land {sum(map(len, land_polys)):,}, borders {len(out['borders']):,}, outline {len(out['outline']):,}")
+    print(f'area: city wards listed {out["meta"]["area_official"]} km², city on the map {out["meta"]["area_map"]} km², Vietnam {out["meta"]["area_vietnam"]} km²')
 
 if __name__ == '__main__':
-    if len(sys.argv) != 5: sys.exit(__doc__)
+    if len(sys.argv) not in (5, 6): sys.exit(__doc__)
     main(*sys.argv[1:])
