@@ -158,7 +158,21 @@ html:not(.native-switch) .sw input:checked::before { transform: translateX(18px)
   padding: 2px max(12px, env(safe-area-inset-right, 0px)) 4px max(12px, env(safe-area-inset-left, 0px));
   scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
 #chips .crow::-webkit-scrollbar { display: none; }
-.chip.ac { min-height: 32px; padding: 5px 13px; font-size: 13.5px; scroll-snap-align: start; }
+.chip.rc.cbtn { position: sticky; left: 0; z-index: 1; padding-right: 12px; scroll-snap-align: none; }
+.chip.rc.cbtn .num { background: var(--ink); color: var(--surface); font-size: 11.5px; }
+.chip.rc.cbtn .chev { width: 12px; height: 12px; color: var(--muted); margin-left: -2px; }
+.csep { flex: none; width: .5px; margin: 8px 0; background: var(--hair); }
+.alist { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.arow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 12px 8px 8px; border: .5px solid var(--hair);
+  border-radius: 16px; background: var(--surface); color: var(--ink); font: inherit; text-align: left; }
+.arow:active { opacity: .6; }
+.arow .num { flex: none; width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; background: var(--fill); font-size: 13px; font-weight: 700; }
+.arow[aria-current="true"] { border-color: var(--ink); }
+.arow[aria-current="true"] .num { background: var(--ink); color: var(--surface); }
+.arow .grow { flex: 1 1 auto; min-width: 0; }
+.arow .t { display: block; font-weight: 600; font-size: 15.5px; }
+.arow .s { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.arow .tick { flex: none; width: 20px; height: 20px; color: var(--tint); }
 /* A mouse drags the ribbons sideways (section 11). */
 @media (pointer: fine) { .hscroll { cursor: grab; } }
 .hscroll.dragging, .hscroll.dragging * { cursor: grabbing !important; }
@@ -519,6 +533,21 @@ for (const lv of ['w', 'd']) {
 // repeats it too (Châu Thành District).
 const AREAS = D.areas, AREA_SHORT = { '79': 'HCMC', '68': 'Lâm Đồng', '75': 'Đồng Nai', '80': 'Tây Ninh', '82': 'Đồng Tháp' };
 AREAS.forEach(a => { a.short = AREA_SHORT[a.c] || a.n.replace(/ (Province|City)$/, ''); });
+// The few places named in an area while another is being learned (WGS 84; w is set once project exists).
+const LANDMARKS = [
+  { a: '79', n: 'Bến Thành Market', lat: 10.7725, lon: 106.6980 },
+  { a: '79', n: 'Thủ Dầu Một', lat: 10.9804, lon: 106.6519 },
+  { a: '79', n: 'Vũng Tàu', lat: 10.3460, lon: 107.0843 },
+  { a: '68', n: 'Đà Lạt', lat: 11.9404, lon: 108.4583 },
+  { a: '68', n: 'Mũi Né', lat: 10.9333, lon: 108.2833 },
+  { a: '75', n: 'Biên Hòa', lat: 10.9447, lon: 106.8243 },
+  { a: '75', n: 'Long Thành Airport', lat: 10.7950, lon: 107.0450 },
+  { a: '75', n: 'Cát Tiên National Park', lat: 11.4236, lon: 107.4290 },
+  { a: '80', n: 'Bà Đen Mountain', lat: 11.3740, lon: 106.1745 },
+  { a: '80', n: 'Tân An', lat: 10.5359, lon: 106.4137 },
+  { a: '82', n: 'Mỹ Tho', lat: 10.3521, lon: 106.3696 },
+  { a: '82', n: 'Tràm Chim National Park', lat: 10.7100, lon: 105.5200 },
+];
 D.d.groups.forEach(g => { if (!g.a) g.a = g.p34; });
 const isCity = p => p.a === '79', CITYN = {};
 const fpOf = p => D.d.groups[p.lv === 'd' ? p.r : D.w.groups[p.r].prov];   // a unit's former province
@@ -1045,7 +1074,8 @@ const forcedLabel = new Set();
 let labelWanted = () => true;
 let numbersWanted = false;
 let focusGroup = null;   // Learn: the group picked from the chips; the others are dimmed and unnamed
-let focusArea = null;    // Learn: a province around picked from the chips' first row, likewise
+let focusArea = null;    // Learn: the area picked from the area button, likewise
+let lensArea = null;     // Learn: the area being learned; the other four are drawn as flat jade blocks
 let selProv = null;      // Learn: a province picked outside the city
 function baseFill(p) {
   if (mark.target.has(p.c)) return V.hl;
@@ -1054,13 +1084,18 @@ function baseFill(p) {
   if (mark.half.has(p.c)) return mix(V.paper, V.okf, .5);
   if (mark.done.has(p.c)) return atlasOf(p);
   if (mark.dim.has(p.c)) return V.dim;
-  if (fillMode === 'atlas') return outOfFocus(p) ? V.greyUnit : atlasOf(p);
+  if (fillMode === 'atlas') return awayArea(p) ? areaJade(p.a) : outOfFocus(p) ? V.greyUnit : atlasOf(p);
   if (fillMode === 'mastery') return mix(V.paper, atlasOf(p), mastery(p.c) / 5);
   return V.paper;
 }
 // A former district (or province) picked from the chips, or with the districts a district picked:
 // the rest of the city turns grey and unnamed, so the pick stands out.
 const outOfFocus = p => (focusGroup != null && p.r !== focusGroup) || (focusArea != null && p.a !== focusArea) || (LEVEL === 'd' && fillMode === 'atlas' && !!selected && p.c !== selected);
+// The areas not being learned, as in Map Learning's countries not in focus: one flat jade tone
+// each, with no lines, names or numbers inside, only a few landmarks (LANDMARKS).
+const awayArea = p => lensArea != null && fillMode === 'atlas' && p.a !== lensArea;
+const AREA_TONE = { '79': 4 };
+const areaJade = a => jade(a in AREA_TONE ? AREA_TONE[a] : P34BY[a].tone);
 const provFill = p => { const q = provOfShape(p); return q === selProv ? mix(jade(q.tone), V.hl, .7) : jade(q.tone); };
 function strokeGrid(ctx, u) {
   ctx.globalAlpha = .28; ctx.lineWidth = .8 * u; ctx.strokeStyle = V.seaInk;
@@ -1108,8 +1143,19 @@ function drawWorld(ctx, u, view) {
     ctx.globalAlpha = 1; ctx.lineJoin = 'bevel'; ctx.lineCap = 'butt';
   }
   else strokeGrid(ctx, u);
-  // The lines between provinces drawn by units, and along the region's edge.
-  ctx.globalAlpha = .85; ctx.lineWidth = .9 * u; ctx.strokeStyle = V.border; drawLayer(ctx, PMESHL, lod, view); ctx.globalAlpha = 1;
+  // The areas not being learned: painted over again in their flat jade (and a hairline of it, so
+  // no seam shows through), which hides the lines between their units.
+  if (lensArea != null && fillMode === 'atlas') {
+    ctx.lineJoin = 'round'; ctx.lineWidth = 1.2 * u;
+    for (const p of PROV) if (awayArea(p) && !mark.target.has(p.c) && meets(fb(p), view)) {
+      const path = unitPath(p, lod); ctx.fillStyle = ctx.strokeStyle = areaJade(p.a); ctx.fill(path, 'evenodd'); ctx.stroke(path);
+    }
+    ctx.lineJoin = 'bevel';
+  }
+  // The lines between provinces drawn by units, and along the region's edge (heavier in Learn,
+  // where the green areas meet the jade provinces beyond them).
+  const lensW = lensArea != null && fillMode === 'atlas';
+  ctx.globalAlpha = lensW ? .95 : .85; ctx.lineWidth = (lensW ? 1.3 : .9) * u; ctx.strokeStyle = V.border; drawLayer(ctx, PMESHL, lod, view); ctx.globalAlpha = 1;
   ctx.lineJoin = 'round';
   ctx.globalAlpha = .8; ctx.lineWidth = 1.6 * u; ctx.strokeStyle = V.ink; drawLayer(ctx, OUTL, lod, view); ctx.globalAlpha = 1;
   for (const p of PROV) {
@@ -1321,7 +1367,7 @@ function textW(t, font, ls = 0) {
   if (w == null) { measure.font = font; w = measure.measureText(t).width; widths.set(key, w); }
   return w + ls * Math.max(0, [...t].length - 1);
 }
-F.grp = `600 11px ${FONT}`; F.city = `600 12px ${FONT}`; F.pv = `500 11px ${FONT}`;
+F.grp = `600 11px ${FONT}`; F.city = `600 12px ${FONT}`; F.pv = `500 11px ${FONT}`; F.lm = `500 11.5px ${FONT}`;
 function layoutLabels() {
   const k = com.k, X = wx => com.x + k * wx, Y = wy => com.y + k * wy;
   const x0 = -pad.x, y0 = -pad.y, x1 = vw + pad.x, y1 = vh + pad.y;
@@ -1364,6 +1410,14 @@ function layoutLabels() {
     if (dot) dots.push(dot);
   }
 
+  // Landmarks in the areas not being learned: a dark dot and a name, and nothing else there.
+  if (view === 'learn' && !session && lensArea != null && fillMode === 'atlas') for (const q of LANDMARKS) {
+    if (q.a === lensArea) continue;
+    const w = q.w || (q.w = project(q.lon, q.lat)), x = X(w[0]), y = Y(w[1]);
+    if (mistAt(w) || !onCanvas(x, y)) continue;
+    const L = make(q.n, F.lm, 11.5, x + 7, y, 'left', V.ink, V.paper), R = make(q.n, F.lm, 11.5, x - 7, y, 'right', V.ink, V.paper);
+    if (put(L) || put(R)) { taken.push([x - 5, y - 5, x + 5, y + 5]); dots.push({ x, y, kind: 'lm' }); }
+  }
   // Unit names: try the label point, then a little above or below it inside the unit.
   const placed = new Set();
   const placeProv = (p, force) => {
@@ -1387,6 +1441,8 @@ function layoutLabels() {
   const far = CITY34.sz * k < 45, cityLab = LEVEL === 'w' ? CITY34.lab : PROVS[0].lab;
   if (far) put(make('HỒ CHÍ MINH CITY', F.city, 11.5, X(cityLab[0]), Y(cityLab[1]), 'center', V.ink, V.paper, { ls: 1 }));
   if (far && LEVEL === 'd' && store.set.groups) PROVS.slice(1, 3).forEach((g, i) => { if (g.sz * k > 22 && !(selected && U(selected).r !== i + 1)) put(make(g.label, F.city, 11.5, X(g.lab[0]), Y(g.lab[1]), 'center', V.ink, V.paper, { ls: 1 })); });
+  // The city, when another area is being learned, is named like the provinces around.
+  if (!far && lensArea != null && lensArea !== '79' && fillMode === 'atlas' && view === 'learn') put(make('Hồ Chí Minh City', F.pv, 11, X(CITY34.lab[0]), Y(CITY34.lab[1]), 'center', V.muted, null));
   // A province picked outside the city, always named.
   if (selProv) put(make(selProv.n, F.prov(13), 13, X(selProv.lab[0]), Y(selProv.lab[1]), 'center', '#1f2b33', V.hl), true);
   const bySize = PROV.slice().sort((a, b) => b.sz - a.sz);
@@ -1414,7 +1470,7 @@ function layoutLabels() {
     if (far || fillMode !== 'atlas' || !store.set.groups) return;
     REGIONS.forEach((g, i) => {
       const s = g.sz * k;
-      if ((focusGroup != null && i !== focusGroup) || (LEVEL === 'd' && selected && U(selected).r !== i)) return;
+      if ((focusGroup != null && i !== focusGroup) || (lensArea != null && fillMode === 'atlas' && g.a !== lensArea) || (LEVEL === 'd' && selected && U(selected).r !== i)) return;
       if (solid ? s < 14 || s >= 150 : s < 150 || s >= 560) return;
       const name = (LEVEL === 'w' ? g.n : g.label).toUpperCase(), forms = [[name]], words = name.split(' ');
       if (words.length > 1 && !/^\d+$/.test(words[words.length - 1])) {
@@ -1484,6 +1540,11 @@ function drawDots(ctx, dots) {
       ctx.beginPath(); ctx.arc(d.x, d.y, 11, 0, Math.PI * 2); ctx.fillStyle = 'rgba(229, 72, 77, .22)'; ctx.fill();
       ctx.beginPath(); ctx.arc(d.x, d.y, 6, 0, Math.PI * 2); ctx.fillStyle = '#e5484d'; ctx.fill();
       ctx.lineWidth = 2.2; ctx.strokeStyle = '#fff'; ctx.stroke();
+      continue;
+    }
+    if (d.kind === 'lm') {              // a landmark in an area not being learned
+      ctx.beginPath(); ctx.arc(d.x, d.y, 3.4, 0, Math.PI * 2); ctx.fillStyle = V.ink; ctx.fill();
+      ctx.lineWidth = 1.6; ctx.strokeStyle = V.paper; ctx.stroke();
       continue;
     }
     ctx.beginPath(); ctx.arc(d.x, d.y, d.kind === 'cap' ? 3.2 : 2.8, 0, Math.PI * 2);
@@ -2628,6 +2689,14 @@ function regionLine(i) {
   return LEVEL === 'd' ? `${g.num}. ${g.en}` : `${g.dn}, former ${TYPE_EN[g.type].toLowerCase()}`;
 }
 const groupShort = g => (LEVEL === 'd' ? g.short : g.n);
+// A group's units counted by kind, for the Learn ribbon: "10 wards", "6 communes", "3 wards, 4 communes".
+function groupCount(i) {
+  const us = PROV.filter(p => p.r === i);
+  if (LEVEL === 'd') return `${us.length} ${us.length === 1 ? 'district' : 'districts'}`;
+  const by = new Map();
+  for (const p of us) { const t = p.type === 'phường' ? 'ward' : p.type === 'xã' ? 'commune' : 'special zone'; by.set(t, (by.get(t) || 0) + 1); }
+  return [...by].map(([t, n]) => `${n} ${t}${n === 1 ? '' : 's'}`).join(', ');
+}
 const groupSub = g => (LEVEL === 'd' ? `${PROV.filter(p => p.r === REGIONS.indexOf(g)).length} districts` : `${TYPE_EN[g.type]} · ${PROVS[g.prov].short}`);
 const groupWord = () => (LEVEL === 'd' ? ['former province', 'former provinces'] : ['former district', 'former districts']);
 const allLabel = (n = ALL.length) => `All ${n}`;
@@ -2644,7 +2713,7 @@ function regionChipHTML(v, brief, n) {
   if (v === 'all') return `<span>${allLabel(n)}</span>`;
   if (v === 'far') return '<span class="num">✦</span><span><span class="en">Côn Đảo</span><span class="vi">180 km out at sea</span></span>';
   const g = REGIONS[+v];
-  return `<span class="num">${esc(g.num)}</span><span><span class="en">${esc(groupShort(g))}</span><span class="vi">${esc(brief ? TYPE_EN[g.type] : groupSub(g))}</span></span>`;
+  return `<span class="num">${esc(g.num)}</span><span><span class="en">${esc(groupShort(g))}</span><span class="vi">${esc(brief === 'count' ? groupCount(+v) : brief ? TYPE_EN[g.type] : groupSub(g))}</span></span>`;
 }
 const chipBtn = (active, attr, v, brief, n) => `<button type="button" class="chip rc${v === 'all' ? ' all' : ''}" ${attr}="${v}" aria-pressed="${scopeHas(active, v)}" aria-label="${v === 'all' ? allLabel(n) : v === 'far' ? 'Côn Đảo' : esc(regionLine(+v))}">${regionChipHTML(v, brief, n)}</button>`;
 function scopeButtons(active, attr, extra = []) {
@@ -2659,12 +2728,27 @@ function scopePicker(active) {
 // Learn's chips: a row of the five areas (the city and the four provinces around), then the
 // picked area's groups. Each row scrolls sideways on its own.
 const areaCodes = a => ALL.filter(c => BY[c].a === a);
+// One ribbon, as in Map Learning: the area button pinned at its left opens the five areas, and the
+// rest of the row is the picked area's groups.
+const CHEV = '<svg class="chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5 6 7.5l3-3"/></svg>';
+const TICK = '<svg class="tick" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5 8 14l7.5-8"/></svg>';
+const AREA_BADGE = { '79': 'HCM', '68': 'LĐ', '75': 'ĐN', '80': 'TN', '82': 'ĐT' };
+const areaKind = x => (x.c === '79' ? 'City' : /City$/.test(x.n) ? 'City' : 'Province');
+function areaSheet(onArea) {
+  const rows = AREAS.map(x => {
+    const cur = x.c === learnArea, n = areaCodes(x.c).length;
+    return `<button type="button" class="arow" data-af="${x.c}" aria-current="${cur}" aria-label="${esc(x.n)}, ${n} ${N.many}"><span class="num">${AREA_BADGE[x.c] || ''}</span><span class="grow"><span class="t">${esc(x.n)}</span><span class="s">${n} ${N.many}</span></span>${cur ? TICK : ''}</button>`;
+  }).join('');
+  openSheet(`<div class="row drag-row"><div class="grow"><h2>Area</h2><div class="sub">Pick an area, then a ${groupWord()[0]} on the bar below.</div></div>${closeBtn('data-close')}</div><div class="alist">${rows}</div>`, true);
+  sheetBody.querySelector('[data-close]').onclick = closeSheet;
+  sheetBody.querySelectorAll('[data-af]').forEach(b => b.onclick = () => { closeSheet(); onArea(b.dataset.af); });
+}
 function learnChips(onArea, onPick) {
-  const a = learnArea, act = learnRegion == null ? 'all' : String(learnRegion);
+  const a = learnArea, act = learnRegion == null ? 'all' : String(learnRegion), A = AREAS.find(x => x.c === a);
   const vals = ['all', ...REGIONS.map((g, i) => (g.a === a ? String(i) : null)).filter(v => v != null), ...(LEVEL === 'd' && a === '79' ? ['far'] : [])];
-  chipsEl.innerHTML = `<div class="crow hscroll areas" role="group" aria-label="Areas">${AREAS.map(x => `<button type="button" class="chip ac" data-area="${x.c}" aria-pressed="${x.c === a}" aria-label="${esc(x.n)}">${esc(x.short)}</button>`).join('')}</div>`
-    + `<div class="crow hscroll" role="group" aria-label="${esc(groupWord()[1])}">${vals.map(v => chipBtn(act, 'data-v', v, false, areaCodes(a).length)).join('')}</div>`;
-  chipsEl.querySelectorAll('[data-area]').forEach(b => b.onclick = () => onArea(b.dataset.area));
+  const btn = `<button type="button" class="chip rc cbtn" data-areas aria-haspopup="dialog" aria-label="Area: ${esc(A.n)}. Change area"><span class="num">${AREA_BADGE[a] || ''}</span><span><span class="en">${esc(A.short)}</span><span class="vi">${areaKind(A)}</span></span>${CHEV}</button><span class="csep" aria-hidden="true"></span>`;
+  chipsEl.innerHTML = `<div class="crow hscroll" role="group" aria-label="${esc(groupWord()[1])}">${btn}${vals.map(v => chipBtn(act, 'data-v', v, 'count', areaCodes(a).length)).join('')}</div>`;
+  chipsEl.querySelector('[data-areas]').onclick = () => areaSheet(onArea);
   chipsEl.querySelectorAll('[data-v]').forEach(b => b.onclick = () => {
     chipsEl.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
     onPick(b.dataset.v);
@@ -2827,16 +2911,17 @@ function learnSlip() {
   $('tgGroups').onchange = e => { store.set.groups = e.target.checked; mapOpt.groups = store.set.groups; save(); paintAll(); };
 }
 function atlasView() {
-  clearMarks(); selected = null; selProv = null; focusGroup = null; focusArea = null;
+  clearMarks(); selected = null; selProv = null; focusGroup = null; focusArea = null; lensArea = null;
   fillMode = 'atlas'; mapOpt.noBorders = false; mapOpt.groups = store.set.groups;
   labelWanted = p => (store.set.names && !outOfFocus(p)) || p.c === selected;
   numbersWanted = store.set.names;
 }
-// Focus: a group picked from the chips keeps its colours and names; the rest of the city is dimmed.
-// An area other than the city, picked whole, is in focus the same way; the city whole dims nothing.
+// Focus: the area being learned keeps its colours and names; the other four are flat jade with a few
+// landmarks. A group picked from the chips keeps its colours too, and the rest of its area is dimmed.
 const setFocus = () => {
   focusGroup = typeof learnRegion === 'number' ? learnRegion : null;
-  focusArea = learnRegion == null && learnArea !== '79' ? learnArea : null;
+  focusArea = learnRegion == null ? learnArea : null;
+  lensArea = learnArea;
 };
 function pickArea(a) {
   learnArea = AREA_SHORT[a] ? a : '79'; learnRegion = null;
@@ -2865,6 +2950,7 @@ function select(c) {
 function learnTap(c) {
   if (!c) { if (selected || selProv) { selProv = null; select(null); closeSheet(); } return; }
   selProv = null;
+  { const a = U(c).a; if (lensArea != null && a !== lensArea) { learnArea = a; learnRegion = null; setFocus(); learnChips(pickArea, pickRegion); paintAll(); } }
   select(c);
   const p = U(c);
   openSheet(`${provHead(p, 'data-close')}${factsHTML(p)}`, false, { onDismiss: () => learnTap(null) });
@@ -2941,7 +3027,7 @@ function tableTap(c) {
 }
 
 function showProgress() {
-  view = 'progress'; setTab('progress'); closeSheet(); clearMarks(); selected = null; selProv = null; focusGroup = null; focusArea = null;
+  view = 'progress'; setTab('progress'); closeSheet(); clearMarks(); selected = null; selProv = null; focusGroup = null; focusArea = null; lensArea = null;
   fillMode = 'mastery'; mapOpt.noBorders = false; mapOpt.groups = store.set.groups; numbersWanted = false;
   labelWanted = p => mastery(p.c) >= 4;
   clearChips();
@@ -3028,7 +3114,7 @@ const MODES = () => [
   { id: 'sprint', name: 'Sprint', desc: '60 seconds. As many as you can.' },
 ];
 function practiceMap() {
-  clearMarks(); fillMode = 'paper'; labelWanted = () => false; numbersWanted = false; selProv = null; focusGroup = null; focusArea = null;
+  clearMarks(); fillMode = 'paper'; labelWanted = () => false; numbersWanted = false; selProv = null; focusGroup = null; focusArea = null; lensArea = null;
   mapOpt.groups = store.set.groups; mapOpt.noBorders = false;
 }
 function showPracticePicker() {

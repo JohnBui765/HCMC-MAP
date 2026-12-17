@@ -14,11 +14,17 @@ Address: **https://johnbui765.github.io/HCMC-MAP/**
   district-level units of 30 June 2025, 22 from the old city, 9 from Bình Dương and 7 from Bà Rịa –
   Vũng Tàu, with the 98 of the **nine provinces** of before that those four were formed from. The switch is at the top of Learn, Table,
   Practice and Progress; each level keeps its own progress. Practice covers the whole region, or any of its former provinces or districts.
-- **Areas first.** Learn's chips have two rows: the five areas (the city, Lâm Đồng, Đồng Nai,
-  Tây Ninh, Đồng Tháp), then the groups of the one picked (its former districts, or with the
-  districts its former provinces). The city is picked at the start. Names that repeat across the
-  region carry their area, for example "Tân Phú Ward (Đồng Nai)".
-- **Mouse or finger.** The chip rows scroll with a finger, and on a laptop by dragging them with
+- **One area at a time, as in Map Learning.** Learn has one chip row. The button pinned at its left
+  (HCMC at the start) opens the five areas: the city, Lâm Đồng, Đồng Nai, Tây Ninh and Đồng Tháp.
+  The rest of the row is the picked area's groups (its former districts, or with the districts its
+  former provinces), each with its count, for example "7 wards, 3 communes". The area being learned
+  is in colour with its names; the other four are flat jade blocks with no lines, names or numbers
+  inside, only a few landmarks: Bến Thành Market, Thủ Dầu Một and Vũng Tàu (the city); Đà Lạt and
+  Mũi Né (Lâm Đồng); Biên Hòa, Long Thành Airport and Cát Tiên National Park (Đồng Nai); Bà Đen
+  Mountain and Tân An (Tây Ninh); Mỹ Tho and Tràm Chim National Park (Đồng Tháp). Tapping a jade
+  area makes it the one learned. Table, Practice and Progress still show the whole region. Names
+  that repeat across the region carry their area, for example "Tân Phú Ward (Đồng Nai)".
+- **Mouse or finger.** The chip row scrolls with a finger, and on a laptop by dragging them with
   the mouse or with the wheel. A drag never counts as a click on a chip.
 - **True sizes.** The map uses Lambert's azimuthal equal-area projection, centred on Vietnam: every
   ward, district, the city and every province keeps its true area, and across the region distances are true
@@ -146,7 +152,7 @@ exactly as above.
 - **Laptop:** open the link in Chrome or Edge and click the install icon in the address bar.
 
 After the first visit it works without internet. A phone that has an older version installed picks
-up this one the next time the app is opened online (the cache is now `hcmc-map-v10`); progress is
+up this one the next time the app is opened online (the cache is now `hcmc-map-v13`); progress is
 kept.
 
 ## Your progress
@@ -157,7 +163,7 @@ device. "Reset this level" erases only the level on show.
 
 ## After editing any file
 
-Change `VERSION` at the top of `sw.js` (for example to `PREFIX + 'v13'`). Otherwise installed
+Change `VERSION` at the top of `sw.js` (for example to `PREFIX + 'v14'`). Otherwise installed
 copies keep showing the cached version.
 
 ## Rebuilding the map data
