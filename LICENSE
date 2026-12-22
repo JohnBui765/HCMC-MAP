@@ -1,0 +1,31 @@
+HCMC Map
+Copyright (c) 2026 JohnBui765. All rights reserved.
+
+This is not open-source software. "The Work" below means the code, texts, pictures, sounds and data in
+this repository and in the app made from it, except the parts made by others.
+
+What you may do
+  Open and use the app, free of charge, at its own address:
+  https://johnbui765.github.io/HCMC-MAP/
+
+What needs written permission from the owner first
+  - copying, changing, publishing, selling or lending the Work, or putting it on another website;
+  - using the Work to train, fine-tune, test or evaluate an AI model, or adding it to a dataset.
+    All rights in text and data mining are reserved, including the reservation described in
+    Article 4(3) of Directive (EU) 2019/790.
+
+  Ask through the GitHub account JohnBui765. Being able to see this repository is not permission.
+  (GitHub's own terms let its users view and fork a public repository on GitHub. Nothing more is granted.)
+
+Parts made by others
+  These parts belong to their authors and keep their own licences. Nothing above limits what those
+  licences allow.
+  - Inter font: SIL Open Font License 1.1, OFL.txt
+  - Vietnamese Provinces Database: MIT, LICENSE-vietnamese-provinces-database.txt
+  - OpenStreetMap data, (c) OpenStreetMap contributors: Open Database License 1.0. Other map shapes and
+    figures: from the sources named in the app under Progress > Details > Sources, each under its own
+    licence.
+
+No warranty
+  The Work is provided as it is, without any warranty. The owner is not liable for any damage that comes
+  from using it.
